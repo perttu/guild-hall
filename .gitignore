@@ -39,6 +39,9 @@ logs/
 # Testing
 coverage/
 .nyc_output/
+playwright-report/
+test-results/
+playwright/.cache/
 
 # Temporary files
 tmp/
