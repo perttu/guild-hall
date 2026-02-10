@@ -47,7 +47,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-004"
+        "storyId": "US-004",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -55,11 +57,14 @@
       "kind": "story",
       "title": "Additional Database Models (Objectives, Achievements)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-005"
-      }
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770763591-18791"
+      ]
     },
     {
       "id": "US-006",
@@ -578,6 +583,20 @@
       },
       "createdAt": "2026-02-10T22:33:20Z",
       "attempts": 0
+    },
+    {
+      "id": "FIX-REVIEW-1770763591-18791",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: The new ORM models only declare foreign-key column...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-005",
+        "issue": "CRITICAL: The new ORM models only declare foreign-key columns and never define the required `relationship(..., back_populates=...)` pairs, so bidirectional navigation between entities is impossible despite being an acceptance criterion. For example `Objective` exposes only `quest_id` with no `quest` relationship or `Quest.objectives` collection (`code/backend/src/app/db/models/objective.py:21`), `UserObjective` has no relationship to `User` or `Objective` (`code/backend/src/app/db/models/user_objective.py:23`), `Achievement`/`UserAchievement` are disconnected (`code/backend/src/app/db/models/achievement.py:20`, `code/backend/src/app/db/models/user_achievement.py:13`), and `Notification` can’t be reached from `User` (`code/backend/src/app/db/models/notification.py:13`). Without these relationships, the ORM layer cannot perform the bidirectional access the story explicitly requires, breaking any feature logic that expects `quest.objectives`, `user.objectives`, `achievement.user_achievements`, etc. Add the appropriate `relationship` declarations with matching `back_populates` on both sides of each association."
+      },
+      "createdAt": "2026-02-10T22:46:31Z",
+      "attempts": 1
     }
   ],
   "metrics": {

@@ -11,6 +11,19 @@ from alembic import context
 # Import Base to get metadata for autogenerate
 from app.db.base import Base
 
+# Import all models so alembic can discover them for autogenerate
+from app.db.models import (  # noqa: F401
+    Achievement,
+    Category,
+    Notification,
+    Objective,
+    Quest,
+    User,
+    UserAchievement,
+    UserObjective,
+    UserQuest,
+)
+
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config

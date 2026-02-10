@@ -1,13 +1,18 @@
 """Quest model."""
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from app.db.models.category import Category
+    from app.db.models.objective import Objective
 
 
 class QuestStatus(str):
@@ -64,6 +69,14 @@ class Quest(Base, UUIDMixin, TimestampMixin):
     # Deadlines
     acceptance_deadline: Mapped[datetime | None] = mapped_column(nullable=True)
     completion_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # Relationships
+    category: Mapped["Category | None"] = relationship(
+        "Category", back_populates="quests"
+    )
+    objectives: Mapped[list["Objective"]] = relationship(
+        "Objective", back_populates="quest", cascade="all, delete-orphan"
+    )
 
     def __repr__(self) -> str:
         """String representation."""

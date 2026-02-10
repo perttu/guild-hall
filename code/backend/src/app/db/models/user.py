@@ -1,9 +1,16 @@
 """User model."""
 
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Index, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from app.db.models.notification import Notification
+    from app.db.models.user_achievement import UserAchievement
+    from app.db.models.user_objective import UserObjective
 
 
 class User(Base, UUIDMixin, TimestampMixin):
@@ -20,6 +27,17 @@ class User(Base, UUIDMixin, TimestampMixin):
     # Gamification
     points: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False
+    )
+
+    # Relationships
+    user_objectives: Mapped[list["UserObjective"]] = relationship(
+        "UserObjective", back_populates="user", cascade="all, delete-orphan"
+    )
+    user_achievements: Mapped[list["UserAchievement"]] = relationship(
+        "UserAchievement", back_populates="user", cascade="all, delete-orphan"
+    )
+    notifications: Mapped[list["Notification"]] = relationship(
+        "Notification", back_populates="user", cascade="all, delete-orphan"
     )
 
     # Indexes

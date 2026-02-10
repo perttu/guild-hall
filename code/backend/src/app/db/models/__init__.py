@@ -1,8 +1,23 @@
 """Database models package."""
 
+from app.db.models.achievement import Achievement
 from app.db.models.category import Category
+from app.db.models.notification import Notification
+from app.db.models.objective import Objective
 from app.db.models.quest import Quest
 from app.db.models.user import User
+from app.db.models.user_achievement import UserAchievement
+from app.db.models.user_objective import UserObjective
 from app.db.models.user_quest import UserQuest
 
-__all__ = ["User", "Quest", "UserQuest", "Category"]
+__all__ = [
+    "User",
+    "Quest",
+    "UserQuest",
+    "Category",
+    "Objective",
+    "UserObjective",
+    "Achievement",
+    "UserAchievement",
+    "Notification",
+]
