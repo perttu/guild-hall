@@ -86,7 +86,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-007"
+        "storyId": "US-007",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -94,8 +96,8 @@
       "kind": "story",
       "title": "Additional Middleware (CORS, Rate Limiting, Logging)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-008"
       }

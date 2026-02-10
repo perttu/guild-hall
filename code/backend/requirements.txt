@@ -22,3 +22,9 @@ python-multipart>=0.0.20
 sqlalchemy[asyncio]>=2.0.36
 asyncpg>=0.30.0
 alembic>=1.14.0
+
+# Redis
+redis[hiredis]>=5.0.0
+
+# Monitoring
+prometheus-client>=0.20.0

@@ -23,6 +23,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
     # Routes that don't require authentication
     PUBLIC_PATHS = [
         "/health",
+        "/metrics",
         "/docs",
         "/redoc",
         "/openapi.json",

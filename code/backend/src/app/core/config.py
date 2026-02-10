@@ -49,6 +49,20 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
     log_format: str = Field(default="json")
 
+    # Redis Configuration
+    redis_host: str = Field(default="localhost")
+    redis_port: int = Field(default=6379)
+    redis_db: int = Field(default=0)
+    redis_password: str | None = Field(default=None)
+
+    # Rate Limiting
+    rate_limit_default: int = Field(
+        default=100, description="Default rate limit per minute per user"
+    )
+    rate_limit_auth: int = Field(
+        default=5, description="Rate limit for /auth/* endpoints per minute"
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:
