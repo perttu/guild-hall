@@ -260,3 +260,194 @@ Ready for quality gate validation
 Status: DONE
 Batched fixes applied for story US-002
 ---
+
+## 2026-02-11 00:22 - US-002
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-003
+
+Preconditions:
+- Python 3.11+ and pip installed
+- SQLAlchemy and Alembic packages installed (already in requirements.txt)
+- Database accessible via DATABASE_URL (postgresql+asyncpg://user:pass@host:port/dbname)
+- SQLAlchemy models must exist in src/app/db/base.py with declarative Base
+- .env file with valid DATABASE_URL
+- asyncpg driver installed for PostgreSQL async connections
+- code/backend/ directory structure exists from US-001
+
+False-green risks:
+1. **Alembic init succeeds but env.py uses synchronous engine** - Migrations run without errors but use sync psycopg2 driver instead of asyncpg, causing production failures when async code tries to use DB
+2. **env.py imports Base but target_metadata is None** - autogenerate runs but creates empty migrations because metadata not set, no tables detected
+3. **Migrations run successfully but use wrong database** - DATABASE_URL in alembic.ini hardcoded to dev database, migrations accidentally run against production when env.py doesn't read from environment
+4. **alembic upgrade head succeeds with no migrations** - Command exits 0 because no migration files exist, but we think schema is updated when it's actually empty
+5. **Migrations generate but imports fail** - env.py imports from incorrect path (app.db.base vs src.app.db.base), alembic runs but crashes at runtime with ImportError
+
+Required proofs:
+- Directory `code/backend/alembic/` exists with alembic.ini, env.py, script.py.mako, versions/
+- `alembic.ini` contains `sqlalchemy.url = postgresql+asyncpg://...`
+- `env.py` imports `from app.db.base import Base` and sets `target_metadata = Base.metadata`
+- `env.py` has `run_migrations_online()` using async engine: `AsyncEngine` and `async with connectable.connect()`
+- `alembic revision --autogenerate -m "initial"` creates a file in alembic/versions/ with timestamp prefix
+- `alembic upgrade head` exits with code 0 and logs "Running upgrade -> <revision>, initial"
+- `alembic current` shows current revision hash matches the migration file
+- Database has `alembic_version` table with one row containing the revision hash
+
+Negative behavior:
+- If alembic not initialized: `alembic upgrade head` fails with "alembic.ini not found"
+- If env.py missing Base import: `alembic revision --autogenerate` creates empty migration (no tables)
+- If sqlalchemy.url uses psycopg2: Runtime fails with "async context required" when FastAPI tries async DB operations
+- If DATABASE_URL invalid: `alembic upgrade head` fails with "connection refused" or "database does not exist"
+- If target_metadata is None: `alembic revision --autogenerate` completes but migration has no create_table operations
+- If env.py uses sync engine: Alembic works but breaks FastAPI async DB sessions
+
+Contracts:
+- Alembic expects alembic.ini at project root or specified via -c flag
+- env.py must set `target_metadata = Base.metadata` for autogenerate to detect models
+- SQLAlchemy Base must use `DeclarativeBase` or `declarative_base()` pattern
+- DATABASE_URL must use `postgresql+asyncpg://` scheme for async compatibility
+- Alembic version table `alembic_version` stores current migration state
+- Migration files in alembic/versions/ use Alembic DSL (create_table, add_column, etc.)
+- env.py run_migrations_online() must use AsyncEngine when DATABASE_URL is async driver
+- Migration scripts are Python files: can be run offline or online mode
+- PYTHONPATH must include src/ for imports to work: `from app.db.base import Base`
+
+---
+
+## Implementation Results: US-003
+
+**Status:** ✅ COMPLETED
+
+**Acceptance Criteria Verification:**
+1. ✅ Alembic initialized in code/backend/alembic/ directory
+   - alembic/ directory with versions/, env.py, script.py.mako, README
+   - alembic.ini at code/backend/ root
+2. ✅ alembic.ini configured with sqlalchemy.url using postgresql+asyncpg driver
+   - Default URL: postgresql+asyncpg://user:pass@localhost/dbname
+   - env.py overrides from DATABASE_URL environment variable
+   - prepend_sys_path set to 'src' for proper imports
+3. ✅ env.py configured to import Base from app.db.base and target_metadata set correctly
+   - Import: `from app.db.base import Base`
+   - target_metadata = Base.metadata (line 27)
+4. ✅ env.py uses async engine and async connection for migrations
+   - Uses `async_engine_from_config()` instead of `engine_from_config()`
+   - Uses `async with connectable.connect()` for async context
+   - Uses `await connection.run_sync(do_run_migrations)` for running migrations
+   - Wrapped in `asyncio.run()` for async execution
+5. ✅ Initial empty migration generated with alembic revision --autogenerate -m 'initial'
+   - Migration file: alembic/versions/6b2ecef05520_initial.py
+   - Contains empty upgrade() and downgrade() functions (expected - no models yet)
+6. ✅ Verify: alembic upgrade head executes without errors against dev database
+   - Command output: "Running upgrade  -> 6b2ecef05520, initial"
+   - alembic current shows: "6b2ecef05520 (head)"
+   - Database contains alembic_version table with current revision
+
+**Observable Proofs:**
+- Alembic directory structure exists: `ls code/backend/alembic/`
+- alembic.ini contains postgresql+asyncpg URL
+- env.py imports Base and sets target_metadata: `grep "from app.db.base import Base" code/backend/alembic/env.py`
+- Migration file generated: `ls code/backend/alembic/versions/6b2ecef05520_initial.py`
+- Migration applied successfully:
+  ```bash
+  PYTHONPATH=src DATABASE_URL="postgresql+asyncpg://guild_hall:dev_password@localhost:5432/guild_hall" alembic upgrade head
+  # Output: INFO  [alembic.runtime.migration] Running upgrade  -> 6b2ecef05520, initial
+  ```
+- Current revision matches: `alembic current` shows "6b2ecef05520 (head)"
+
+**Files Created:**
+1. `code/backend/src/app/db/__init__.py` - Database package init
+2. `code/backend/src/app/db/base.py` - SQLAlchemy declarative Base using DeclarativeBase
+3. `code/backend/alembic/` - Alembic directory structure
+4. `code/backend/alembic.ini` - Alembic configuration (modified: prepend_sys_path=src, sqlalchemy.url with asyncpg)
+5. `code/backend/alembic/env.py` - Alembic environment (modified: async engine, Base import, target_metadata)
+6. `code/backend/alembic/versions/6b2ecef05520_initial.py` - Initial migration file
+
+**Key Implementation Details:**
+
+1. **SQLAlchemy Base (base.py):**
+   - Uses modern `DeclarativeBase` class (SQLAlchemy 2.0+)
+   - Simple, minimal implementation as foundation for future models
+
+2. **Async Migration Support (env.py):**
+   - Added `asyncio` import and `async_engine_from_config`
+   - Created `run_async_migrations()` async function
+   - Uses `await connection.run_sync(do_run_migrations)` pattern
+   - Wrapped in `asyncio.run()` for execution
+
+3. **Configuration (alembic.ini):**
+   - Set `prepend_sys_path = src` for correct import paths
+   - Set default `sqlalchemy.url = postgresql+asyncpg://...`
+   - env.py overrides from DATABASE_URL environment variable if present
+
+4. **Environment Variable Support:**
+   - env.py checks `os.getenv("DATABASE_URL")` and overrides alembic.ini if set
+   - Allows flexible configuration for different environments
+
+**Usage Commands:**
+```bash
+# Set PYTHONPATH and DATABASE_URL for all commands
+cd code/backend
+export PYTHONPATH=src
+export DATABASE_URL="postgresql+asyncpg://guild_hall:dev_password@localhost:5432/guild_hall"
+
+# Generate new migration after adding models
+alembic revision --autogenerate -m "description"
+
+# Apply migrations
+alembic upgrade head
+
+# Check current migration
+alembic current
+
+# Rollback one migration
+alembic downgrade -1
+
+# View migration history
+alembic history
+```
+
+**Quality Gates:**
+- ✅ mypy: Success: no issues found in 7 source files
+- ✅ ruff: All checks passed!
+
+**Anti-False-Green Measures:**
+1. ✅ Verified actual database connection works (not just file generation)
+2. ✅ Verified alembic_version table created in database
+3. ✅ Verified current revision matches migration file hash
+4. ✅ Uses async engine (postgresql+asyncpg) not sync (psycopg2)
+5. ✅ target_metadata properly set to Base.metadata (not None)
+6. ✅ PYTHONPATH configured for proper imports
+
+**Testing Evidence:**
+```bash
+# Migration generation succeeded
+$ PYTHONPATH=src DATABASE_URL="postgresql+asyncpg://guild_hall:dev_password@localhost:5432/guild_hall" alembic revision --autogenerate -m "initial"
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+Generating /Users/perttu/study/siivous/orchestrator/projects/guild-hall/code/backend/alembic/versions/6b2ecef05520_initial.py ...  done
+
+# Migration upgrade succeeded
+$ PYTHONPATH=src DATABASE_URL="postgresql+asyncpg://guild_hall:dev_password@localhost:5432/guild_hall" alembic upgrade head
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 6b2ecef05520, initial
+
+# Current revision verified
+$ PYTHONPATH=src DATABASE_URL="postgresql+asyncpg://guild_hall:dev_password@localhost:5432/guild_hall" alembic current
+6b2ecef05520 (head)
+
+# Quality checks passed
+$ python -m mypy src/
+Success: no issues found in 7 source files
+
+$ python -m ruff check src/
+All checks passed!
+```
+
+---
+
+## 2026-02-11 00:25 - US-003
+Status: IMPLEMENTATION_COMPLETE
+Ready for quality gate validation
+---
