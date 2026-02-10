@@ -129,7 +129,7 @@
       "dependencies": [
         "US-006"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "US-008",
