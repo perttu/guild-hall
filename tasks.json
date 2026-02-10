@@ -44,14 +44,11 @@
       "kind": "story",
       "title": "Core Database Models (User, Quest)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-004"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770762800-13810"
-      ]
+      }
     },
     {
       "id": "US-005",
