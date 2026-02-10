@@ -57,14 +57,11 @@
       "kind": "story",
       "title": "Additional Database Models (Objectives, Achievements)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-005"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770763591-18791"
-      ]
+      }
     },
     {
       "id": "US-006",
