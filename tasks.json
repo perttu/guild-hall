@@ -60,7 +60,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-005"
+        "storyId": "US-005",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -68,8 +70,8 @@
       "kind": "story",
       "title": "JWT Authentication Implementation",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-006"
       }

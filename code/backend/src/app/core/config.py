@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(default="dev-secret-key-change-in-production")
     jwt_algorithm: str = Field(default="HS256")
     access_token_expire_minutes: int = Field(default=30)
-    refresh_token_expire_days: int = Field(default=7)
+    refresh_token_expire_days: int = Field(default=30)
 
     # Logging
     log_level: str = Field(default="INFO")

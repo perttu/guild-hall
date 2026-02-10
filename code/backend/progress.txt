@@ -1,0 +1,155 @@
+
+---
+
+## Implementation Results: US-006
+
+**Status:** ✅ COMPLETED
+
+**Acceptance Criteria Verification:**
+1. ✅ security.py in src/app/core/ with create_access_token(user_id, expires_delta) returning JWT string
+   - Function signature: `create_access_token(user_id: str, expires_delta: timedelta | None = None) -> str`
+   - Returns valid JWT token with user_id in "sub" claim and expiration in "exp" claim
+   - Uses settings.JWT_SECRET_KEY and settings.JWT_ALGORITHM (HS256)
+2. ✅ create_refresh_token(user_id) with 30-day expiration
+   - Function signature: `create_refresh_token(user_id: str) -> str`
+   - Fixed config.py to set refresh_token_expire_days=30 (was 7)
+   - Uses timedelta(days=settings.refresh_token_expire_days)
+3. ✅ verify_token(token) returns user_id or raises InvalidTokenError
+   - Function signature: `verify_token(token: str) -> str`
+   - Extracts user_id from "sub" claim
+   - Raises InvalidTokenError for expired, malformed, or tampered tokens
+   - Custom InvalidTokenError exception created in app/core/exceptions.py
+4. ✅ hash_password(password) using bcrypt via passlib
+   - Function signature: `hash_password(password: str) -> str`
+   - Uses passlib CryptContext with bcrypt scheme
+   - Produces bcrypt hashes starting with $2b$
+   - Salt randomization ensures same password produces different hashes
+5. ✅ verify_password(plain_password, hashed_password) returns bool
+   - Function signature: `verify_password(plain_password: str, hashed_password: str) -> bool`
+   - Returns True for correct password, False for wrong password
+   - Case-sensitive, handles special characters
+6. ✅ JWT tokens use HS256 algorithm with secret from settings.JWT_SECRET_KEY
+   - Algorithm: settings.jwt_algorithm (default "HS256")
+   - Secret: settings.jwt_secret_key (default "dev-secret-key-change-in-production")
+7. ✅ Access tokens expire in 30 minutes, refresh tokens in 30 days
+   - Access: timedelta(minutes=settings.access_token_expire_minutes) default 30
+   - Refresh: timedelta(days=settings.refresh_token_expire_days) default 30
+   - Uses timezone-aware datetime (datetime.now(timezone.utc))
+8. ✅ Verify: Unit tests pass for token creation, verification, password hashing in tests/unit/core/test_security.py
+   - 22 tests covering all functions and edge cases
+   - Tests verify: token structure, expiration, user_id extraction, error handling
+   - Tests verify: bcrypt hash format, salt randomization, password verification
+   - All tests pass: pytest tests/unit/core/test_security.py -v (22 passed)
+
+**Observable Proofs:**
+- All 22 unit tests pass
+- mypy type checking passes (Success: no issues found in 19 source files)
+- Tokens decode successfully and contain correct claims
+- Password hashing produces bcrypt format ($2b$)
+- Password verification works correctly for correct/wrong passwords
+- Expired tokens raise InvalidTokenError
+- Malformed/tampered tokens raise InvalidTokenError
+
+**Files Created:**
+1. `src/app/core/exceptions.py` - InvalidTokenError exception
+2. `src/app/core/security.py` - JWT and password utilities (142 lines)
+3. `tests/__init__.py` - Tests package
+4. `tests/unit/__init__.py` - Unit tests package
+5. `tests/unit/core/__init__.py` - Core unit tests package
+6. `tests/unit/core/test_security.py` - Comprehensive security tests (294 lines)
+
+**Files Modified:**
+1. `src/app/core/config.py` - Updated refresh_token_expire_days from 7 to 30
+2. `requirements.txt` - Added bcrypt<5.0.0 pin for passlib compatibility
+
+**Key Implementation Details:**
+
+1. **JWT Token Generation:**
+   - Uses python-jose library with HS256 algorithm
+   - Payload contains "sub" (user_id) and "exp" (expiration timestamp)
+   - Expiration uses timezone-aware datetime.now(timezone.utc)
+   - Access tokens: 30 minutes (configurable via settings)
+   - Refresh tokens: 30 days (configurable via settings)
+
+2. **JWT Token Verification:**
+   - Decodes token using jwt.decode() with algorithm validation
+   - Extracts user_id from "sub" claim
+   - Catches JWTError (covers ExpiredSignatureError, JWTClaimsError, etc.)
+   - Raises custom InvalidTokenError with descriptive messages
+
+3. **Password Hashing:**
+   - Uses passlib CryptContext with bcrypt scheme
+   - Bcrypt automatically handles salt generation and storage
+   - Hashes are 60 characters, start with $2b$
+   - Same password produces different hashes (salt randomization)
+
+4. **Password Verification:**
+   - Uses passlib verify() method
+   - Constant-time comparison prevents timing attacks
+   - Returns bool (True/False), never raises exceptions
+
+5. **Type Safety:**
+   - All functions have proper type hints (Mapped[Type])
+   - Added type casts for jose and passlib return values (satisfy mypy)
+   - mypy passes with no errors
+
+6. **Security Considerations:**
+   - Bcrypt compatibility: Pinned bcrypt<5.0.0 due to passlib 1.7.4 incompatibility with bcrypt 5.x
+   - Default JWT_SECRET_KEY is weak (dev-secret-key-change-in-production) - must be changed in production
+   - Timezone-aware timestamps prevent UTC/local time bugs
+   - Algorithm explicitly specified in jwt.decode() prevents algorithm substitution attacks
+
+**Test Coverage:**
+
+**TestCreateAccessToken (5 tests):**
+- Creates valid JWT string
+- Contains correct user_id in "sub" claim
+- Has expiration claim ("exp")
+- Default expiration is 30 minutes
+- Respects custom expires_delta parameter
+
+**TestCreateRefreshToken (3 tests):**
+- Creates valid JWT string
+- Contains correct user_id
+- Expiration is 30 days
+
+**TestVerifyToken (5 tests):**
+- Extracts user_id from valid token
+- Raises error on expired token
+- Raises error on malformed token
+- Raises error on tampered signature
+- Raises error on token without "sub" claim
+
+**TestHashPassword (3 tests):**
+- Produces bcrypt hash (starts with $2b$)
+- Same password produces different hashes (salt randomization)
+- Hash length is 60 characters
+
+**TestVerifyPassword (4 tests):**
+- Returns True for correct password
+- Returns False for wrong password
+- Case-sensitive verification
+- Handles special characters
+
+**TestPasswordAndTokenIntegration (2 tests):**
+- Full authentication flow (hash → verify → create token → verify token)
+- Refresh token flow (create → verify)
+
+**Quality Gates:**
+- ✅ pytest: 22 tests passed in 4.27s
+- ✅ mypy: Success: no issues found in 19 source files
+
+**Anti-False-Green Measures:**
+1. ✅ Token verification tests use actual jose.jwt.decode(), not mocks
+2. ✅ Password hash tests verify actual bcrypt format ($2b$)
+3. ✅ Expiration tests check actual timestamps, not just presence of "exp" claim
+4. ✅ Same password hashed twice produces different hashes (verifies salt randomization)
+5. ✅ Tampered token test uses invalid signature, not just modified payload
+6. ✅ All tests use actual settings from config, not hardcoded values
+7. ✅ Integration tests verify end-to-end flows
+
+---
+
+## 2026-02-11 00:50 - US-006
+Status: IMPLEMENTATION_COMPLETE
+Ready for quality gate validation

@@ -985,3 +985,54 @@ All acceptance criteria met. Implementation is correct and complete.
 Quality gates will run automatically.
 
 ---
+
+## 2026-02-11 00:57 - US-005
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-006
+
+Preconditions:
+- Python 3.11+ runtime environment
+- `python-jose[cryptography]` and `passlib[bcrypt]` installed in requirements.txt (VERIFIED: both present)
+- `settings.JWT_SECRET_KEY` configured in environment/settings (VERIFIED: exists in config.py)
+- `settings.JWT_ALGORITHM` defaulting to HS256 (VERIFIED: default="HS256")
+- `settings.ACCESS_TOKEN_EXPIRE_MINUTES` defaulting to 30 (VERIFIED: default=30)
+- `settings.REFRESH_TOKEN_EXPIRE_DAYS` (NEEDS UPDATE: currently refresh_token_expire_days=7, need 30)
+
+False-green risks:
+1. **Token validates but user_id extraction fails**: JWT decodes successfully but returns None/wrong user_id due to incorrect payload structure (using wrong claim key, e.g., "user" instead of "sub")
+2. **Weak secret key**: Tests pass with hardcoded test secret, but production uses weak/default secret ("dev-secret-key-change-in-production") making tokens trivially forgeable
+3. **Clock skew tolerance**: Tokens appear valid in tests but fail in production due to timezone/expiration boundary conditions (e.g., test runs so fast exp time hasn't passed, or using timezone-naive datetime)
+4. **Password hash collision**: Test uses same password for hash/verify, missing that bcrypt salt randomization means same password hashes differently each time
+5. **Token algorithm mismatch**: Token created with HS256 but verified with different algorithm, or algorithm='none' bypass attack not prevented
+
+Required proofs:
+- `create_access_token(user_id="test-uuid")` returns valid JWT string that can be decoded with `jwt.decode()`
+- Decoded token contains correct `sub` (user_id) and `exp` (expiration) claims
+- `verify_token(token)` successfully extracts user_id from valid token
+- `verify_token(expired_token)` raises `InvalidTokenError` with "Token expired" message
+- `verify_token(malformed_token)` raises `InvalidTokenError` with "Invalid token" message
+- `hash_password("password123")` produces bcrypt hash starting with `$2b$`
+- `verify_password("password123", hashed)` returns True for correct password
+- `verify_password("wrongpassword", hashed)` returns False
+- Same password hashed twice produces different hashes (salt randomization)
+- Access token expires after 30 minutes (exp claim = current_time + 30 minutes)
+- Refresh token expires after 30 days (exp claim = current_time + 30 days)
+
+Negative behavior:
+- `verify_token(expired_token)` → raises `InvalidTokenError` with "Token expired" or "Signature has expired"
+- `verify_token(malformed_token)` → raises `InvalidTokenError` with "Invalid token" or "Could not validate credentials"
+- `verify_token(tampered_token)` → raises `InvalidTokenError` (signature verification fails)
+- `verify_password(wrong_password, hash)` → returns False (not exception)
+- `create_access_token()` without JWT_SECRET_KEY in settings → uses default (security warning, not crash)
+
+Contracts:
+- Settings object provides: `jwt_secret_key` (str), `jwt_algorithm` (str, default "HS256"), `access_token_expire_minutes` (int, default 30), `refresh_token_expire_days` (int, default 30)
+- `jose.jwt.encode()` API: `encode(claims: dict, key: str, algorithm: str) -> str`
+- `jose.jwt.decode()` API: `decode(token: str, key: str, algorithms: list[str]) -> dict`, raises `JWTError` on failure
+- `passlib.context.CryptContext` API: `hash(password: str) -> str`, `verify(password: str, hash: str) -> bool`
+- Custom exception `InvalidTokenError` should be defined in `app.core.exceptions` module
+- JWT payload uses standard claim "sub" for subject (user_id), "exp" for expiration timestamp
+- Expiration timestamps are Unix epoch integers (seconds since 1970-01-01)
