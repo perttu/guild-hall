@@ -18,14 +18,11 @@
       "kind": "story",
       "title": "Docker Compose Development Environment",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-002"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770761949-3489"
-      ]
+      }
     },
     {
       "id": "US-003",
