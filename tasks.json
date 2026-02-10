@@ -1,0 +1,528 @@
+{
+  "tasks": [
+    {
+      "id": "US-001",
+      "kind": "story",
+      "title": "FastAPI Project Setup",
+      "tier": 2,
+      "status": "in_progress",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-001"
+      }
+    },
+    {
+      "id": "US-002",
+      "kind": "story",
+      "title": "Docker Compose Development Environment",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-002"
+      }
+    },
+    {
+      "id": "US-003",
+      "kind": "story",
+      "title": "Alembic Database Migrations Setup",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-003"
+      }
+    },
+    {
+      "id": "US-004",
+      "kind": "story",
+      "title": "Core Database Models (User, Quest)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-004"
+      }
+    },
+    {
+      "id": "US-005",
+      "kind": "story",
+      "title": "Additional Database Models (Objectives, Achievements)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-005"
+      }
+    },
+    {
+      "id": "US-006",
+      "kind": "story",
+      "title": "JWT Authentication Implementation",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-006"
+      }
+    },
+    {
+      "id": "US-007",
+      "kind": "story",
+      "title": "Auth Middleware (JWT Verification)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-007"
+      }
+    },
+    {
+      "id": "US-008",
+      "kind": "story",
+      "title": "Additional Middleware (CORS, Rate Limiting, Logging)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-008"
+      }
+    },
+    {
+      "id": "US-009",
+      "kind": "story",
+      "title": "Testing Infrastructure (pytest fixtures)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-009"
+      }
+    },
+    {
+      "id": "US-010",
+      "kind": "story",
+      "title": "Database Seeding (Demo Accounts)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-010"
+      }
+    },
+    {
+      "id": "US-011",
+      "kind": "story",
+      "title": "Auth Endpoints (Register, Login, Refresh)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-011"
+      }
+    },
+    {
+      "id": "US-012",
+      "kind": "story",
+      "title": "Quest List Endpoint (Browse Quests)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-012"
+      }
+    },
+    {
+      "id": "US-013",
+      "kind": "story",
+      "title": "Quest Detail Endpoint",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-013"
+      }
+    },
+    {
+      "id": "US-014",
+      "kind": "story",
+      "title": "Quest Acceptance Endpoint",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-014"
+      }
+    },
+    {
+      "id": "US-015",
+      "kind": "story",
+      "title": "Quest Service Layer (Business Logic)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-015"
+      }
+    },
+    {
+      "id": "US-016",
+      "kind": "story",
+      "title": "My Quests Endpoint (User Progress)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-016"
+      }
+    },
+    {
+      "id": "US-017",
+      "kind": "story",
+      "title": "Objective Progress Endpoint",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-017"
+      }
+    },
+    {
+      "id": "US-018",
+      "kind": "story",
+      "title": "Evidence Submission Endpoint",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-018"
+      }
+    },
+    {
+      "id": "US-019",
+      "kind": "story",
+      "title": "Objective Completion Logic (Dependencies)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-019"
+      }
+    },
+    {
+      "id": "US-020",
+      "kind": "story",
+      "title": "Quest Completion Endpoint",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-020"
+      }
+    },
+    {
+      "id": "US-021",
+      "kind": "story",
+      "title": "Points Calculation Service",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-021"
+      }
+    },
+    {
+      "id": "US-022",
+      "kind": "story",
+      "title": "Achievement System (Definitions)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-022"
+      }
+    },
+    {
+      "id": "US-023",
+      "kind": "story",
+      "title": "Achievement Unlocking Service",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-023"
+      }
+    },
+    {
+      "id": "US-024",
+      "kind": "story",
+      "title": "User Achievements Endpoint",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-024"
+      }
+    },
+    {
+      "id": "US-025",
+      "kind": "story",
+      "title": "Leaderboard Endpoint",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-025"
+      }
+    },
+    {
+      "id": "US-026",
+      "kind": "story",
+      "title": "Skill Tier System (Calculation)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-026"
+      }
+    },
+    {
+      "id": "US-027",
+      "kind": "story",
+      "title": "Activity Streak Tracking",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-027"
+      }
+    },
+    {
+      "id": "US-028",
+      "kind": "story",
+      "title": "Notification System (Create and List)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-028"
+      }
+    },
+    {
+      "id": "US-029",
+      "kind": "story",
+      "title": "Mark Notification as Read",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-029"
+      }
+    },
+    {
+      "id": "US-030",
+      "kind": "story",
+      "title": "GM Quest Creation Endpoint",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-030"
+      }
+    },
+    {
+      "id": "US-031",
+      "kind": "story",
+      "title": "GM Quest Management (Edit, Publish, Archive)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-031"
+      }
+    },
+    {
+      "id": "US-032",
+      "kind": "story",
+      "title": "GM Evidence Review Queue",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-032"
+      }
+    },
+    {
+      "id": "US-033",
+      "kind": "story",
+      "title": "GM Evidence Approval/Rejection",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-033"
+      }
+    },
+    {
+      "id": "US-034",
+      "kind": "story",
+      "title": "Extension Request Handling",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-034"
+      }
+    },
+    {
+      "id": "US-035",
+      "kind": "story",
+      "title": "GM Role Management (Admin)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-035"
+      }
+    },
+    {
+      "id": "US-036",
+      "kind": "story",
+      "title": "User Profile Endpoints (Get and Update)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-036"
+      }
+    },
+    {
+      "id": "US-037",
+      "kind": "story",
+      "title": "Privacy Settings",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-037"
+      }
+    },
+    {
+      "id": "US-038",
+      "kind": "story",
+      "title": "Email Preferences",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-038"
+      }
+    },
+    {
+      "id": "US-039",
+      "kind": "story",
+      "title": "Data Export Endpoint (GDPR)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-039"
+      }
+    },
+    {
+      "id": "US-040",
+      "kind": "story",
+      "title": "Category and Chapter Management (Admin)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-040"
+      }
+    },
+    {
+      "id": "US-041",
+      "kind": "story",
+      "title": "Frontend API Client",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-041"
+      }
+    },
+    {
+      "id": "US-042",
+      "kind": "story",
+      "title": "Replace Supabase Auth with Backend Auth",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-042"
+      }
+    },
+    {
+      "id": "US-043",
+      "kind": "story",
+      "title": "Replace Quest Hooks with API Calls",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-043"
+      }
+    },
+    {
+      "id": "US-044",
+      "kind": "story",
+      "title": "Replace Objective and Evidence Hooks",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-044"
+      }
+    },
+    {
+      "id": "US-045",
+      "kind": "story",
+      "title": "Replace Gamification Hooks (Leaderboard, Achievements)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-045"
+      }
+    },
+    {
+      "id": "US-046",
+      "kind": "story",
+      "title": "Update E2E Tests for Backend API",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-046"
+      }
+    },
+    {
+      "id": "US-047",
+      "kind": "story",
+      "title": "Remove Supabase Dependencies",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 0,
+      "context": {
+        "storyId": "US-047"
+      }
+    }
+  ],
+  "metrics": {
+    "storyStarts": 0,
+    "storyCompletes": 0,
+    "totalIterations": 0,
+    "fixesCreated": 0,
+    "batchedSessions": 0
+  }
+}

@@ -1,0 +1,954 @@
+{
+  "projectName": "Guild Hall Backend Refactoring",
+  "description": "Migrate Guild Hall from Supabase-dependent frontend architecture to vendor-independent FastAPI backend + PostgreSQL, achieving feature parity while improving testability and scalability",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "FastAPI Project Setup",
+      "description": "Create a FastAPI project with proper directory structure following the guild-hall2 reference implementation. Set up configuration management using pydantic-settings and establish the foundation for async Python development with all required dependencies.",
+      "acceptanceCriteria": [
+        "Directory structure created at code/backend/ with src/app/, tests/, alembic/ folders",
+        "main.py with FastAPI app factory and basic health check endpoint",
+        "requirements.txt with all dependencies: fastapi, uvicorn[standard], sqlalchemy[asyncio], alembic, pydantic[email], asyncpg, python-jose[cryptography], passlib[bcrypt], python-multipart, structlog",
+        "pyproject.toml with project metadata and tool configs for ruff and mypy",
+        "Settings class in src/app/core/config.py using pydantic-settings with DATABASE_URL, JWT_SECRET_KEY, and CORS_ORIGINS",
+        "Verify: python -m pip install -r requirements.txt succeeds without errors"
+      ],
+      "priority": "high",
+      "dependencies": [],
+      "passes": false
+    },
+    {
+      "id": "US-002",
+      "title": "Docker Compose Development Environment",
+      "description": "Set up a Docker Compose configuration for local development with all required services including PostgreSQL, Redis, backend API, background worker, and frontend. Configure healthchecks and volume mounts for hot reload development workflow.",
+      "acceptanceCriteria": [
+        "docker-compose.dev.yml created with services: postgres (port 5432), redis (port 6379), backend (port 8001), worker, frontend (port 3001)",
+        "PostgreSQL 15 service with healthcheck and persistent volume",
+        "Backend service with volume mounts for src/ directory enabling hot reload",
+        "Environment variables configured via .env file (DATABASE_URL, JWT_SECRET_KEY, REDIS_URL)",
+        "All services have proper depends_on with healthcheck conditions",
+        "Verify: docker-compose -f docker-compose.dev.yml up starts all services and backend responds at http://localhost:8001/health"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-001"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-003",
+      "title": "Alembic Database Migrations Setup",
+      "description": "Initialize Alembic for database schema versioning with async PostgreSQL driver support. Configure Alembic to auto-discover SQLAlchemy models and generate migrations, establishing the foundation for all database schema changes.",
+      "acceptanceCriteria": [
+        "Alembic initialized in code/backend/alembic/ directory",
+        "alembic.ini configured with sqlalchemy.url using postgresql+asyncpg driver",
+        "env.py configured to import Base from src/app/db/base and target_metadata set correctly",
+        "env.py uses async engine and async connection for migrations",
+        "Initial empty migration generated with alembic revision --autogenerate -m 'initial'",
+        "Verify: alembic upgrade head executes without errors against dev database"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-001",
+        "US-002"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-004",
+      "title": "Core Database Models (User, Quest)",
+      "description": "Implement SQLAlchemy 2.0 models for core entities (User, Quest, UserQuest) using async patterns and Mapped type hints. Create base classes with UUID and timestamp mixins following the reference implementation patterns.",
+      "acceptanceCriteria": [
+        "Base class in src/app/db/base.py with UUIDMixin and TimestampMixin",
+        "User model in src/app/db/models/user.py with fields: id (UUID), email (unique indexed), hashed_password, display_name, avatar_url, points (default 0), created_at",
+        "Quest model in src/app/db/models/quest.py with fields: id, title, description, points, difficulty, status, category_id (FK), acceptance_deadline, completion_days",
+        "UserQuest model in src/app/db/models/user_quest.py with composite PK (user_id, quest_id), status, accepted_at, completed_at, abandoned_at",
+        "All models use SQLAlchemy 2.0 Mapped[Type] syntax with proper type hints",
+        "Verify: alembic revision --autogenerate detects all three tables with correct columns and constraints"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-003"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-005",
+      "title": "Additional Database Models (Objectives, Achievements)",
+      "description": "Implement remaining database models for objectives, achievements, notifications, and categories. Define all foreign key relationships and establish the complete database schema matching the Supabase migration structure.",
+      "acceptanceCriteria": [
+        "Objective model with fields: id, quest_id (FK), title, description, evidence_required, evidence_type, depends_on_id (self-referential FK), order",
+        "UserObjective model with composite PK (user_id, objective_id), status, evidence, submitted_at, reviewed_at, feedback",
+        "Achievement model with fields: id, name, description, badge_id, criteria (JSONB), rarity",
+        "UserAchievement model with composite PK (user_id, achievement_id), unlocked_at",
+        "Notification model with fields: id, user_id (FK), type, message, reference_id, read_at, created_at",
+        "Category model with fields: id, name, icon, description",
+        "All relationships defined with back_populates for bidirectional access",
+        "Verify: alembic revision --autogenerate -m 'add core models' generates migration with all tables and foreign keys"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-004"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-006",
+      "title": "JWT Authentication Implementation",
+      "description": "Implement JWT token generation and validation utilities using python-jose and passlib. Create functions for access/refresh token creation, password hashing with bcrypt, and token verification with proper expiration handling.",
+      "acceptanceCriteria": [
+        "security.py in src/app/core/ with create_access_token(user_id, expires_delta) returning JWT string",
+        "create_refresh_token(user_id) with 30-day expiration",
+        "verify_token(token) returns user_id or raises InvalidTokenError",
+        "hash_password(password) using bcrypt via passlib",
+        "verify_password(plain_password, hashed_password) returns bool",
+        "JWT tokens use HS256 algorithm with secret from settings.JWT_SECRET_KEY",
+        "Access tokens expire in 30 minutes, refresh tokens in 30 days",
+        "Verify: Unit tests pass for token creation, verification, password hashing in tests/unit/core/test_security.py"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-001"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-007",
+      "title": "Auth Middleware (JWT Verification)",
+      "description": "Create middleware to validate JWT tokens on protected routes by extracting tokens from Authorization headers, verifying signatures, and attaching user context to requests. Implement dependency injection for current user access in endpoints.",
+      "acceptanceCriteria": [
+        "Auth middleware in src/app/core/middleware.py extracts Bearer token from Authorization header",
+        "Middleware validates token using verify_token() and attaches user_id to request.state.user_id",
+        "Returns 401 Unauthorized with JSON error if token missing, invalid, or expired",
+        "Dependency function get_current_user(request: Request) in src/app/core/dependencies.py for endpoint injection",
+        "Middleware skips authentication for public routes (/health, /docs, /auth/*)",
+        "Verify: Integration test shows GET /api/v1/user/profile returns 401 without token, 200 with valid token"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-006"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-008",
+      "title": "Additional Middleware (CORS, Rate Limiting, Logging)",
+      "description": "Implement middleware stack for CORS, rate limiting, correlation IDs, structured logging, and metrics tracking. Configure proper middleware ordering and integrate Redis-based rate limiting for auth endpoints.",
+      "acceptanceCriteria": [
+        "CORS middleware configured for localhost:3001 origin with credentials support",
+        "Rate limiting middleware using Redis: 100 req/min per user, 5 req/min for /auth/* endpoints",
+        "Correlation ID middleware generates unique ID per request and adds X-Correlation-ID response header",
+        "Structured logging middleware using structlog logs request/response with correlation_id, method, path, status_code, latency_ms",
+        "Metrics middleware tracks request count and latency histograms by endpoint and status code",
+        "Middleware stack ordered: Correlation → Metrics → Rate Limit → CORS → Auth",
+        "Rate limit exceeded returns 429 with Retry-After header",
+        "Verify: curl -v http://localhost:8001/health shows CORS headers and X-Correlation-ID"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-007"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-009",
+      "title": "Testing Infrastructure (pytest fixtures)",
+      "description": "Configure pytest with async support and create reusable fixtures for database sessions, test client, and test data factories. Set up separate test database and establish patterns for unit and integration testing.",
+      "acceptanceCriteria": [
+        "tests/conftest.py with async_engine fixture using test database URL",
+        "db_session fixture providing AsyncSession with automatic rollback after each test",
+        "async_client fixture providing httpx.AsyncClient for API testing",
+        "test_user factory fixture creating User with hashed password",
+        "test_quest factory fixture creating Quest with objectives",
+        "pytest-asyncio configured in pyproject.toml",
+        "tests/unit/ and tests/integration/ directories created with __init__.py",
+        "Test database automatically created/dropped using SQLAlchemy metadata",
+        "Verify: pytest --collect-only discovers test structure",
+        "Verify: Sample test in tests/unit/test_sample.py passes with async def test_example(db_session)"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-004"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-010",
+      "title": "Database Seeding (Demo Accounts)",
+      "description": "Create seed scripts to populate the database with demo users, sample quests with objectives, categories, and achievements. Enable quick setup for development and testing with realistic data matching current Supabase seed patterns.",
+      "acceptanceCriteria": [
+        "Seed script in src/app/db/seeds/run_seeds.py with async main() function",
+        "Creates demo users: admin@example.com (admin role), gm@example.com (GM role), user1@example.com, user2@example.com",
+        "All demo passwords set to 'password123'",
+        "Creates 5+ categories (Learning, Coding, Fitness, Writing, Design) with icons",
+        "Creates 10+ sample quests across categories with 3-5 objectives each including dependency chains",
+        "Creates 10+ achievements with various criteria (quests_completed, points_earned, rank)",
+        "Script is idempotent (can run multiple times safely)",
+        "Verify: python -m app.db.seeds.run_seeds populates database with expected data",
+        "Verify: Can POST /api/v1/auth/login with user1@example.com / password123 successfully"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-004",
+        "US-005"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-011",
+      "title": "Auth Endpoints (Register, Login, Refresh)",
+      "description": "Implement authentication endpoints for user registration, login, and token refresh with Pydantic validation schemas. Include email/password validation, rate limiting, and proper error handling for common auth failures.",
+      "acceptanceCriteria": [
+        "POST /api/v1/auth/register endpoint in src/app/api/v1/endpoints/auth.py with Pydantic schema validation",
+        "Register validates: email format, password min 8 chars, unique email constraint",
+        "POST /api/v1/auth/login validates credentials and returns access_token, refresh_token, user object",
+        "POST /api/v1/auth/refresh accepts refresh_token and returns new access_token",
+        "Pydantic schemas in src/app/schemas/auth.py: AuthRegister, AuthLogin, AuthToken, AuthRefreshRequest",
+        "Rate limiting: 5 requests per minute on all auth endpoints",
+        "Returns 400 for duplicate email, 401 for invalid credentials, 422 for validation errors",
+        "Verify: curl -X POST http://localhost:8001/api/v1/auth/register with JSON body succeeds",
+        "Verify: Integration test in tests/integration/api/test_auth.py covers register → login → refresh flow"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-006",
+        "US-007"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-012",
+      "title": "Quest List Endpoint (Browse Quests)",
+      "description": "Create endpoint to list published quests with filtering by category, difficulty, and search term. Implement pagination and return quest summaries with objective counts for the quest browsing interface.",
+      "acceptanceCriteria": [
+        "GET /api/v1/quests endpoint in src/app/api/v1/endpoints/quests.py",
+        "Query parameters: category_id (UUID), difficulty (easy|medium|hard), search (string), limit (default 20, max 100), offset (default 0)",
+        "Returns only quests with status='published'",
+        "Response includes: id, title, description, points, difficulty, category object, objectives_count, acceptance_deadline, completion_days",
+        "Search parameter filters by title or description (case-insensitive)",
+        "Response format: {items: [...], total: int, limit: int, offset: int}",
+        "Verify: curl http://localhost:8001/api/v1/quests returns paginated JSON array",
+        "Verify: Filter works: /api/v1/quests?category_id={uuid} returns only that category",
+        "Verify: Search works: /api/v1/quests?search=python returns quests with 'python' in title/description"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-004",
+        "US-011"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-013",
+      "title": "Quest Detail Endpoint",
+      "description": "Implement endpoint to retrieve full quest details including all objectives with dependency information. Handle authorization to prevent access to draft quests by non-GM users.",
+      "acceptanceCriteria": [
+        "GET /api/v1/quests/{quest_id} endpoint returns complete quest data",
+        "Response includes: all quest fields plus full objectives array plus category object",
+        "Objectives include: id, title, description, evidence_required, evidence_type, depends_on_id, order",
+        "Returns 404 if quest not found",
+        "Returns 403 if quest status is 'draft' and requester is not GM role",
+        "Public access allowed for published quests (no auth required)",
+        "Verify: curl http://localhost:8001/api/v1/quests/{valid_id} returns quest with objectives array",
+        "Verify: Draft quest returns 403 for unauthenticated user, 200 for GM user"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-012"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-014",
+      "title": "Quest Acceptance Endpoint",
+      "description": "Create endpoint for users to accept quests with validation of business rules including published status, acceptance deadline, and preventing duplicate acceptances. Create UserQuest record and trigger notification.",
+      "acceptanceCriteria": [
+        "POST /api/v1/quests/{quest_id}/accept endpoint (requires authentication)",
+        "Validates: quest exists and status='published', acceptance_deadline not passed (if set), user hasn't already accepted quest",
+        "Creates UserQuest record with status='accepted', accepted_at=now(), calculated deadline (accepted_at + quest.completion_days days)",
+        "Creates notification for user with type='quest_accepted', reference_id=quest_id",
+        "Returns UserQuest object with embedded quest details and calculated deadline",
+        "Returns 400 if already accepted, 400 if deadline passed, 404 if quest not found",
+        "Verify: Integration test accepts quest and verifies UserQuest created in database",
+        "Verify: Second acceptance attempt for same quest returns 400 error"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-013"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-015",
+      "title": "Quest Service Layer (Business Logic)",
+      "description": "Extract quest business logic from endpoints into a dedicated service layer implementing repository pattern. Centralize authorization checks, business rules, and side effects for reusability and testability.",
+      "acceptanceCriteria": [
+        "QuestService class in src/app/services/quest.py with async methods",
+        "Methods: get_published_quests(filters), get_quest_by_id(quest_id, user_id), accept_quest(user_id, quest_id), complete_quest(user_id, quest_id), abandon_quest(user_id, quest_id)",
+        "Service handles authorization checks (quest published, deadline validation, ownership)",
+        "Service manages side effects (notifications, point awards, achievement checks)",
+        "Quest endpoints refactored to use service methods instead of direct database access",
+        "Repository pattern for data access (optional QuestRepository class)",
+        "Verify: Unit tests in tests/unit/services/test_quest_service.py mock database and test business logic",
+        "Verify: accept_quest enforces all business rules (published, deadline, no duplicates)"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-014"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-016",
+      "title": "My Quests Endpoint (User Progress)",
+      "description": "Create endpoint for users to view their accepted quests with progress information including objective completion status and calculated completion percentage. Support filtering by quest status.",
+      "acceptanceCriteria": [
+        "GET /api/v1/user/quests endpoint (requires authentication)",
+        "Query parameter: status (accepted|completed|abandoned) for filtering",
+        "Returns array of UserQuest records with embedded Quest and progress calculations",
+        "Calculated fields: objectives_completed (count), objectives_total (count), completion_percentage (0-100)",
+        "Results sorted by accepted_at descending (most recent first)",
+        "Returns only current user's quests (filtered by request.state.user_id)",
+        "Verify: Returns empty array for new user",
+        "Verify: After accepting quest, appears in response with completion_percentage=0",
+        "Verify: Filter by status='completed' returns only completed quests"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-014"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-017",
+      "title": "Objective Progress Endpoint",
+      "description": "Implement endpoint to retrieve quest objectives with user progress including submitted evidence, review status, and unlock state based on dependencies. Calculate which objectives are unlocked for the user.",
+      "acceptanceCriteria": [
+        "GET /api/v1/user/quests/{quest_id}/objectives endpoint (requires authentication)",
+        "Returns array combining Objective data with UserObjective progress",
+        "Each item includes: objective details, progress (status, evidence, submitted_at, reviewed_at, feedback), is_unlocked boolean",
+        "is_unlocked=true if depends_on_id is null OR dependency objective status='completed'",
+        "Locked objectives shown but marked unavailable",
+        "Returns 404 if user hasn't accepted the quest",
+        "Verify: Returns objectives with correct lock status based on dependencies",
+        "Verify: Objective with completed dependency shows is_unlocked=true",
+        "Verify: Returns 404 if quest_id not in user's accepted quests"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-016"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-018",
+      "title": "Evidence Submission Endpoint",
+      "description": "Create endpoint for users to submit evidence for quest objectives with validation of unlock state and evidence requirements. Create notifications for GMs to review submitted evidence.",
+      "acceptanceCriteria": [
+        "POST /api/v1/user/objectives/{objective_id}/submit endpoint (requires authentication)",
+        "Request body: {evidence: string} validated by Pydantic schema",
+        "Validates: user has accepted parent quest, objective is unlocked (dependencies met), evidence not empty if required",
+        "Creates/updates UserObjective with status='submitted', evidence=evidence_text, submitted_at=now()",
+        "Creates notification for all GMs with type='evidence_submitted', reference_id=objective_id",
+        "Returns updated UserObjective object",
+        "Returns 400 if objective locked, 404 if objective not found or quest not accepted, 422 if evidence invalid",
+        "Verify: Can submit text evidence successfully",
+        "Verify: Cannot submit for locked objective (dependency not completed) - returns 400"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-017"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-019",
+      "title": "Objective Completion Logic (Dependencies)",
+      "description": "Implement service method to check objective unlock status based on dependency chains. Support multi-level dependencies (A → B → C) and validate objective access for evidence submission.",
+      "acceptanceCriteria": [
+        "Method check_objective_unlocked(user_id, objective_id) in ObjectiveService returns boolean",
+        "Objective unlocked if: depends_on_id is null (no dependency) OR dependency objective has UserObjective.status='completed'",
+        "Supports dependency chains: if C depends on B and B depends on A, C unlocks only when both A and B completed",
+        "Method used by evidence submission endpoint to validate before accepting evidence",
+        "Returns false for objectives with pending or submitted dependencies",
+        "Verify: Unit test with chain (A → B → C) shows B locked until A completed, C locked until B completed",
+        "Verify: Integration test cannot submit evidence for locked objective"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-018"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-020",
+      "title": "Quest Completion Endpoint",
+      "description": "Create endpoint to mark quest as completed after all required objectives are done. Award points to user, trigger achievement checks, and create completion notification with calculated rewards.",
+      "acceptanceCriteria": [
+        "POST /api/v1/user/quests/{quest_id}/complete endpoint (requires authentication)",
+        "Validates: all objectives with evidence_required=true have UserObjective.status='completed'",
+        "Updates UserQuest: status='completed', completed_at=now()",
+        "Awards quest.points to user.points (atomic increment)",
+        "Calls achievement service to check and unlock achievements triggered by quest completion",
+        "Creates notification with type='quest_completed', includes points earned",
+        "Returns: completed UserQuest, points_earned, achievements_unlocked array",
+        "Returns 400 if objectives not all completed, 404 if quest not accepted",
+        "Verify: Cannot complete if objectives incomplete (returns 400)",
+        "Verify: Points added to user.points total",
+        "Verify: Quest completion triggers achievement check (e.g., 'First Quest' achievement)"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-019"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-021",
+      "title": "Points Calculation Service",
+      "description": "Create gamification service to handle point calculations and awards with transaction logging. Provide methods to consistently award points across different game events.",
+      "acceptanceCriteria": [
+        "GamificationService class in src/app/services/gamification.py",
+        "Method award_points(user_id, amount, reason, reference_id) atomically increments user.points",
+        "Method calculate_quest_points(quest) returns points based on difficulty and objective count",
+        "Point transactions optionally logged to point_history table (for audit trail)",
+        "Service used by quest completion, objective approval, and other point-awarding events",
+        "Verify: Unit test shows award_points increments user.points correctly",
+        "Verify: Integration test shows quest completion awards correct points via service"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-020"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-022",
+      "title": "Achievement System (Definitions)",
+      "description": "Define achievement criteria structure using JSONB and create seed data for common achievements. Implement criteria evaluation logic for different achievement types.",
+      "acceptanceCriteria": [
+        "Achievement model has criteria field as JSONB storing evaluation rules (e.g., {type: 'quests_completed', threshold: 10})",
+        "Seed script creates 10+ achievements: 'First Quest', '10 Quests', '100 Points', '500 Points', 'Leaderboard Top 10', '7-Day Streak', etc.",
+        "Achievement criteria types supported: quests_completed, points_earned, objectives_completed, leaderboard_rank, streak_days",
+        "Method check_achievement_criteria(user_id, achievement) evaluates criteria and returns boolean",
+        "Rarity levels: common, uncommon, rare, epic, legendary",
+        "Verify: Seed script populates achievements table with diverse criteria",
+        "Verify: Criteria evaluation logic correctly checks each type (unit tests)"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-021"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-023",
+      "title": "Achievement Unlocking Service",
+      "description": "Implement automatic achievement checking triggered by game events. Create UserAchievement records when criteria met and send notifications, preventing duplicate unlocks.",
+      "acceptanceCriteria": [
+        "Method check_and_unlock_achievements(user_id, trigger_event) in GamificationService",
+        "Trigger events: quest_completed, points_awarded, rank_changed, streak_updated",
+        "Queries relevant achievements based on trigger type and evaluates criteria",
+        "Creates UserAchievement record with unlocked_at=now() if criteria met",
+        "Creates notification with type='achievement_unlocked' for user",
+        "Prevents duplicate unlocks by checking existing UserAchievement records",
+        "Called automatically after quest completion, point awards, rank changes",
+        "Verify: Quest completion triggers check and unlocks 'First Quest' achievement for new user",
+        "Verify: Second quest completion doesn't duplicate 'First Quest' unlock"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-022"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-024",
+      "title": "User Achievements Endpoint",
+      "description": "Create endpoint for users to view their unlocked achievements sorted by unlock date. Include achievement details like name, description, badge, and rarity.",
+      "acceptanceCriteria": [
+        "GET /api/v1/user/achievements endpoint (requires authentication)",
+        "Returns array of unlocked achievements for current user",
+        "Each item includes: achievement details (name, description, badge_id, rarity), unlocked_at timestamp",
+        "Sorted by unlocked_at descending (most recent first)",
+        "Returns only current user's achievements (filtered by user_id)",
+        "Returns empty array for new user with no achievements",
+        "Verify: After unlocking achievement, appears in endpoint response",
+        "Verify: Achievement details match seed data"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-023"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-025",
+      "title": "Leaderboard Endpoint",
+      "description": "Implement leaderboard endpoint showing top users by points with privacy settings respected. Calculate ranks handling ties and include quest/achievement counts for context.",
+      "acceptanceCriteria": [
+        "GET /api/v1/leaderboard endpoint returns top 100 users by points",
+        "Response includes: rank, display_name, avatar_url, points, quests_completed count, achievements_count",
+        "Respects privacy: excludes users with leaderboard_visible=false in privacy settings",
+        "Query parameter: period (all_time|month|week) filters by points earned in timeframe",
+        "Rank calculation handles ties (same points = same rank)",
+        "If authenticated, response includes current_user_rank field",
+        "Verify: Users sorted by points descending",
+        "Verify: Users with leaderboard_visible=false excluded from results",
+        "Verify: Rank numbers correct with ties handled properly"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-021"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-026",
+      "title": "Skill Tier System (Calculation)",
+      "description": "Create skill tier model with point thresholds and implement automatic tier updates when users earn points. Send notifications when users advance to new tiers.",
+      "acceptanceCriteria": [
+        "SkillTier model with fields: id, name, min_points, icon, color, description",
+        "Seed script creates tiers: Novice (0), Apprentice (100), Journeyman (500), Expert (1000), Master (5000), Grandmaster (10000)",
+        "Method calculate_user_tier(points) returns appropriate SkillTier based on points",
+        "Method update_user_tier(user_id) checks if tier changed and updates user.tier_id",
+        "Called automatically after points awarded",
+        "Creates notification with type='tier_updated' when tier advances",
+        "Verify: User with 150 points gets 'Apprentice' tier",
+        "Verify: Tier update creates notification for user"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-021"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-027",
+      "title": "Activity Streak Tracking",
+      "description": "Implement user activity streak tracking that increments on daily activity and resets on missed days. Track current and longest streaks for gamification and achievements.",
+      "acceptanceCriteria": [
+        "UserStreak model with fields: user_id (PK), current_streak, longest_streak, last_activity_date",
+        "Method update_streak(user_id) called on quest acceptance, objective submission, evidence review",
+        "Streak increments if last_activity_date is yesterday (UTC), continues if today, resets to 1 if gap > 1 day",
+        "Updates longest_streak if current_streak exceeds it",
+        "Multiple activities on same day don't increment streak multiple times",
+        "Verify: Daily activity (on consecutive days) increases current_streak by 1 each day",
+        "Verify: Activity after 2+ day gap resets current_streak to 1",
+        "Verify: longest_streak preserved when current_streak resets"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-021"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-028",
+      "title": "Notification System (Create and List)",
+      "description": "Create endpoint to list user notifications with filtering by read status. Support multiple notification types for quest events, evidence reviews, achievements, and tier updates.",
+      "acceptanceCriteria": [
+        "GET /api/v1/notifications endpoint (requires authentication)",
+        "Returns user's notifications with fields: id, type, message, reference_id, read_at, created_at",
+        "Sorted by created_at descending (newest first)",
+        "Query parameter: unread_only (boolean) filters to read_at is null",
+        "Response includes unread_count field",
+        "Notification types: quest_accepted, evidence_submitted, evidence_reviewed, evidence_approved, evidence_rejected, achievement_unlocked, tier_updated, quest_completed",
+        "Returns only current user's notifications",
+        "Verify: Returns empty array for new user",
+        "Verify: unread_only=true returns only notifications with read_at=null"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-011"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-029",
+      "title": "Mark Notification as Read",
+      "description": "Implement endpoints to mark individual notifications as read or mark all notifications as read for the current user. Update read_at timestamp.",
+      "acceptanceCriteria": [
+        "POST /api/v1/notifications/{notification_id}/read endpoint (requires authentication)",
+        "Updates notification.read_at = now() for specified notification",
+        "Returns updated notification object",
+        "POST /api/v1/notifications/read-all marks all user's unread notifications as read",
+        "Returns count of notifications marked as read",
+        "Validates notification belongs to current user (403 if not)",
+        "Verify: Single notification marked as read has read_at timestamp",
+        "Verify: read-all marks multiple unread notifications"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-028"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-030",
+      "title": "GM Quest Creation Endpoint",
+      "description": "Create endpoint for GM users to create new quests with objectives. Validate GM role, create quest in draft status, and handle objective creation in single transaction.",
+      "acceptanceCriteria": [
+        "POST /api/v1/gm/quests endpoint (requires GM role)",
+        "Request body: title, description, points, difficulty, category_id, acceptance_deadline, completion_days, objectives array",
+        "Creates Quest with status='draft'",
+        "Creates associated Objective records with quest_id foreign key",
+        "Validates: user has GM role (403 if not), required fields present (422 if invalid)",
+        "Transaction ensures quest and objectives created atomically",
+        "Returns created quest with id and embedded objectives",
+        "Verify: GM user can create quest successfully",
+        "Verify: Non-GM user gets 403 Forbidden"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-011"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-031",
+      "title": "GM Quest Management (Edit, Publish, Archive)",
+      "description": "Implement endpoints for GMs to edit draft quests, publish them to make visible to users, and archive completed quests. Enforce business rules around editing published quests.",
+      "acceptanceCriteria": [
+        "PUT /api/v1/gm/quests/{quest_id} endpoint updates quest fields (requires GM role)",
+        "POST /api/v1/gm/quests/{quest_id}/publish sets status='published', making quest visible to users",
+        "POST /api/v1/gm/quests/{quest_id}/archive sets status='archived'",
+        "Cannot edit published quest without first unpublishing (or allow edits but warn of impact)",
+        "Cannot archive quest with active UserQuests (status='accepted') - returns 400",
+        "Verify: GM can edit draft quest (title, description, points, etc.)",
+        "Verify: Publishing draft makes quest appear in GET /api/v1/quests",
+        "Verify: Cannot archive quest with active user progress (returns 400)"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-030"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-032",
+      "title": "GM Evidence Review Queue",
+      "description": "Create endpoint for GMs to view all submitted evidence awaiting review across all quests. Include user, quest, and objective context for efficient review workflow.",
+      "acceptanceCriteria": [
+        "GET /api/v1/gm/evidence/queue endpoint (requires GM role)",
+        "Returns array of UserObjective records with status='submitted'",
+        "Each item includes: user details (id, display_name, email), quest title, objective title, evidence text, submitted_at",
+        "Sorted by submitted_at ascending (oldest first for FIFO review)",
+        "Query parameters: quest_id (filter by quest), user_id (filter by user)",
+        "Pagination supported (limit/offset)",
+        "Verify: Returns submitted evidence across all quests",
+        "Verify: Filter by quest_id returns only evidence for that quest",
+        "Verify: Non-GM user gets 403 Forbidden"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-018"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-033",
+      "title": "GM Evidence Approval/Rejection",
+      "description": "Implement endpoints for GMs to approve or reject submitted evidence with feedback. Handle objective status transitions, unlock dependent objectives on approval, and notify users.",
+      "acceptanceCriteria": [
+        "POST /api/v1/gm/evidence/{user_objective_id}/approve endpoint (requires GM role)",
+        "POST /api/v1/gm/evidence/{user_objective_id}/reject endpoint (requires GM role, feedback required)",
+        "Approve: sets status='completed', reviewed_at=now(), reviewer_id=current_gm_id, checks and unlocks dependent objectives",
+        "Reject: sets status='rejected', reviewed_at=now(), stores feedback, allows resubmission",
+        "Creates notification for user with type='evidence_approved' or 'evidence_rejected' including feedback",
+        "Returns updated UserObjective and unlocked_objectives array (for approval)",
+        "Verify: Approval unlocks next objective in dependency chain",
+        "Verify: Rejection requires feedback field (returns 400 if missing)",
+        "Verify: User receives notification after review"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-032"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-034",
+      "title": "Extension Request Handling",
+      "description": "Create endpoint for GMs to grant deadline extensions to users on active quests. Update UserQuest deadline and notify user of additional time granted.",
+      "acceptanceCriteria": [
+        "POST /api/v1/gm/quests/{user_quest_id}/extend endpoint (requires GM role)",
+        "Request body: {additional_days: integer}",
+        "Updates UserQuest calculated deadline by adding additional_days",
+        "Creates notification for user with type='extension_granted', includes new deadline",
+        "Returns updated UserQuest with new deadline",
+        "Validates: user_quest exists and status='accepted', additional_days is positive",
+        "Verify: Extension adds days to UserQuest deadline",
+        "Verify: User notified of extension with new deadline",
+        "Verify: Non-GM user gets 403 Forbidden"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-032"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-035",
+      "title": "GM Role Management (Admin)",
+      "description": "Create admin endpoint to assign GM and admin roles to users. Implement role-based access control checking in middleware and endpoints.",
+      "acceptanceCriteria": [
+        "POST /api/v1/admin/users/{user_id}/roles endpoint (requires admin role)",
+        "Request body: {role: 'user'|'gm'|'admin'}",
+        "Creates/updates user_roles table record linking user to role",
+        "Returns updated user with roles array",
+        "Admin role check in auth middleware verifies user.roles includes 'admin' or 'gm' for protected endpoints",
+        "Verify: Admin can assign 'gm' role to user",
+        "Verify: User with GM role can access GM endpoints (POST /api/v1/gm/quests)",
+        "Verify: Non-admin gets 403 Forbidden on admin endpoints"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-007"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-036",
+      "title": "User Profile Endpoints (Get and Update)",
+      "description": "Create endpoints for users to view and update their profile information including display name, avatar, and bio. Prevent updates to protected fields like points and email.",
+      "acceptanceCriteria": [
+        "GET /api/v1/user/profile endpoint (requires authentication)",
+        "Returns user profile: id, email, display_name, avatar_url, bio, points, quests_completed count, achievements_count, current_streak, skill_tier",
+        "PUT /api/v1/user/profile endpoint (requires authentication)",
+        "Updateable fields: display_name, avatar_url, bio",
+        "Cannot update: email, points, id, created_at (silently ignored if in request)",
+        "Pydantic schema validates updateable fields",
+        "Verify: Can update display_name successfully",
+        "Verify: Attempt to update points field is ignored (points unchanged)",
+        "Verify: Returns 401 if not authenticated"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-011"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-037",
+      "title": "Privacy Settings",
+      "description": "Implement privacy settings model and endpoints allowing users to control profile and leaderboard visibility. Integrate privacy checks into public-facing endpoints.",
+      "acceptanceCriteria": [
+        "PrivacySettings model with fields: user_id (PK), profile_visible (default true), leaderboard_visible (default true)",
+        "GET /api/v1/user/privacy endpoint (requires authentication) returns settings",
+        "PUT /api/v1/user/privacy endpoint (requires authentication) updates settings",
+        "Leaderboard endpoint respects leaderboard_visible=false (excludes users)",
+        "Public profile endpoint (if implemented) respects profile_visible=false (returns 403)",
+        "Verify: User can set leaderboard_visible=false",
+        "Verify: GET /api/v1/leaderboard excludes users with leaderboard_visible=false",
+        "Verify: Privacy settings created with defaults on user registration"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-025",
+        "US-036"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-038",
+      "title": "Email Preferences",
+      "description": "Create email preferences model and endpoints for users to control notification emails. Implement preference checking in email service before sending.",
+      "acceptanceCriteria": [
+        "EmailPreferences model with fields: user_id (PK), weekly_progress_enabled (default true), per_event_enabled (default true)",
+        "GET /api/v1/user/email-preferences endpoint (requires authentication) returns preferences",
+        "PUT /api/v1/user/email-preferences endpoint (requires authentication) updates preferences",
+        "Email service checks preferences before sending: skip if user disabled relevant preference",
+        "Preference types: weekly_progress (weekly summary), per_event (immediate notifications for evidence reviews, achievements, etc.)",
+        "Verify: User can disable weekly_progress_enabled",
+        "Verify: Email service respects preferences (unit test with mocked email sending)",
+        "Verify: Preferences created with defaults on user registration"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-036"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-039",
+      "title": "Data Export Endpoint (GDPR)",
+      "description": "Create endpoint for users to export all their personal data in JSON format for GDPR compliance and data portability. Include all user-related records across all tables.",
+      "acceptanceCriteria": [
+        "GET /api/v1/user/export endpoint (requires authentication)",
+        "Returns complete JSON export of user data including: user profile, user_quests with quest details, user_objectives with objective details, user_achievements with achievement details, notifications, privacy_settings, email_preferences, user_streak",
+        "Response is well-structured JSON suitable for backup and portability",
+        "Includes exported_at timestamp",
+        "Frontend can download as JSON file",
+        "Verify: Export includes all user-related data from all tables",
+        "Verify: Export can be downloaded as .json file (Content-Disposition header)"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-036"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-040",
+      "title": "Category and Chapter Management (Admin)",
+      "description": "Implement admin endpoints to create, update, and delete quest categories and chapters for organizing content. Prevent deletion of categories with associated quests.",
+      "acceptanceCriteria": [
+        "POST /api/v1/admin/categories endpoint creates new category (requires admin role)",
+        "PUT /api/v1/admin/categories/{id} endpoint updates category",
+        "DELETE /api/v1/admin/categories/{id} deletes category only if no associated quests (returns 400 if quests exist)",
+        "Category fields: name, icon, description",
+        "Similar endpoints for chapters: POST/PUT/DELETE /api/v1/admin/chapters",
+        "Verify: Admin can create category successfully",
+        "Verify: Cannot delete category with quests (returns 400 with error message)",
+        "Verify: Non-admin gets 403 Forbidden"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-035"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-041",
+      "title": "Frontend API Client",
+      "description": "Create centralized API client for frontend using axios with automatic token injection, response interceptors for auth errors, and consistent error handling.",
+      "acceptanceCriteria": [
+        "API client in src/services/api-client.ts with axios instance",
+        "Base URL configured from environment variable (http://localhost:8001/api/v1)",
+        "Request interceptor adds Authorization header from localStorage.getItem('access_token')",
+        "Response interceptor handles 401 (token expired) and attempts token refresh using refresh_token",
+        "Error handling wrapper returns consistent error format for UI consumption",
+        "Timeout configured (30 seconds)",
+        "Verify: API client adds Authorization: Bearer {token} header automatically",
+        "Verify: 401 response triggers token refresh using POST /auth/refresh"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-011"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-042",
+      "title": "Replace Supabase Auth with Backend Auth",
+      "description": "Refactor frontend authentication to use backend API instead of Supabase Auth. Update auth context, login/register flows, and token storage to use JWT tokens in localStorage.",
+      "acceptanceCriteria": [
+        "Update src/lib/auth/ to call backend /api/v1/auth/* endpoints instead of Supabase",
+        "Replace supabase.auth.signUp with POST /api/v1/auth/register using api-client",
+        "Replace supabase.auth.signInWithPassword with POST /api/v1/auth/login",
+        "Replace supabase.auth.signOut with localStorage token removal",
+        "Store access_token and refresh_token in localStorage",
+        "Update auth context to check JWT expiration and refresh as needed",
+        "Remove @supabase/auth-helpers-nextjs dependency from package.json",
+        "Verify: Login flow works end-to-end with backend (can login and access protected pages)",
+        "Verify: Protected routes check JWT token validity"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-041"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-043",
+      "title": "Replace Quest Hooks with API Calls",
+      "description": "Refactor React Query hooks for quest operations to use backend API instead of Supabase queries. Update quest list, quest detail, accept quest, and my quests hooks.",
+      "acceptanceCriteria": [
+        "Update src/lib/hooks/use-quests.ts to call GET /api/v1/quests via api-client",
+        "Update src/lib/hooks/use-accept-quest.ts to call POST /api/v1/quests/{id}/accept",
+        "Update src/lib/hooks/use-my-quests.ts to call GET /api/v1/user/quests",
+        "Update src/lib/hooks/use-quest-detail.ts to call GET /api/v1/quests/{id}",
+        "React Query keys updated to match new API structure (e.g., ['quests', filters] → ['quests', {category, difficulty, search}])",
+        "Remove Supabase client imports from all quest hooks",
+        "Verify: Quest list page loads data from backend API",
+        "Verify: Accept quest button calls backend and updates UI optimistically"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-041",
+        "US-012"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-044",
+      "title": "Replace Objective and Evidence Hooks",
+      "description": "Refactor hooks for objective progress and evidence submission to use backend API. Update to handle backend response format and error handling.",
+      "acceptanceCriteria": [
+        "Update src/lib/hooks/use-objectives.ts to call GET /api/v1/user/quests/{quest_id}/objectives",
+        "Update src/lib/hooks/use-submit-evidence.ts to call POST /api/v1/user/objectives/{id}/submit",
+        "Handle backend response format for locked objectives (is_unlocked boolean)",
+        "Remove Supabase client imports from objective hooks",
+        "Update error handling to match backend error response format",
+        "Verify: Quest detail page shows objectives with correct lock state from backend",
+        "Verify: Evidence submission calls backend API and updates UI on success"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-043",
+        "US-017"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-045",
+      "title": "Replace Gamification Hooks (Leaderboard, Achievements)",
+      "description": "Refactor leaderboard and achievements hooks to use backend API. Update data fetching and caching strategies for React Query.",
+      "acceptanceCriteria": [
+        "Update src/lib/hooks/use-leaderboard.ts to call GET /api/v1/leaderboard",
+        "Update src/lib/hooks/use-achievements.ts to call GET /api/v1/user/achievements",
+        "Handle backend pagination and filtering for leaderboard",
+        "Remove Supabase client imports from gamification hooks",
+        "Verify: Leaderboard page loads data from backend API with correct ranking",
+        "Verify: Achievements page shows unlocked achievements from backend"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-043",
+        "US-025"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-046",
+      "title": "Update E2E Tests for Backend API",
+      "description": "Refactor Playwright E2E tests to work with backend API authentication using JWT tokens. Update test fixtures and setup to seed data via backend API.",
+      "acceptanceCriteria": [
+        "Update Playwright tests to use backend API base URL (http://localhost:8001)",
+        "Update auth setup in tests to obtain JWT tokens via POST /api/v1/auth/login instead of Supabase session",
+        "Store JWT token in test context and inject into requests",
+        "Update test fixtures to seed data using backend API endpoints or direct database access",
+        "All existing E2E test scenarios updated and passing",
+        "Verify: npm run test:e2e passes all tests",
+        "Verify: Quest flow test (login → browse → accept → submit evidence → complete) passes end-to-end"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-044"
+      ],
+      "passes": false
+    },
+    {
+      "id": "US-047",
+      "title": "Remove Supabase Dependencies",
+      "description": "Complete the migration by removing all Supabase dependencies from the codebase. Clean up environment variables, imports, and update documentation to reflect new backend architecture.",
+      "acceptanceCriteria": [
+        "Remove from package.json: @supabase/supabase-js, @supabase/auth-helpers-nextjs, @supabase/ssr",
+        "Delete src/lib/supabase/ directory entirely",
+        "Search codebase for 'supabase' imports (grep -r 'supabase' src/) - should find zero results",
+        "Remove Supabase environment variables from .env.example (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+        "Update README.md with new backend setup instructions and remove Supabase references",
+        "Verify: npm install succeeds without Supabase packages",
+        "Verify: npm run build succeeds without errors",
+        "Verify: No Supabase imports remain (automated grep check in CI)"
+      ],
+      "priority": "high",
+      "dependencies": [
+        "US-046"
+      ],
+      "passes": false
+    }
+  ]
+}

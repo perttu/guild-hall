@@ -1,0 +1,431 @@
+[
+  {
+    "id": "US-001",
+    "title": "FastAPI Project Setup",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": []
+  },
+  {
+    "id": "US-002",
+    "title": "Docker Compose Development Environment",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": [
+      "US-001"
+    ]
+  },
+  {
+    "id": "US-003",
+    "title": "Alembic Database Migrations Setup",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": [
+      "US-001",
+      "US-002"
+    ]
+  },
+  {
+    "id": "US-004",
+    "title": "Core Database Models (User, Quest)",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": [
+      "US-003"
+    ]
+  },
+  {
+    "id": "US-005",
+    "title": "Additional Database Models (Objectives, Achievements)",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": [
+      "US-004"
+    ]
+  },
+  {
+    "id": "US-006",
+    "title": "JWT Authentication Implementation",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": [
+      "US-001"
+    ]
+  },
+  {
+    "id": "US-007",
+    "title": "Auth Middleware (JWT Verification)",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": [
+      "US-006"
+    ]
+  },
+  {
+    "id": "US-008",
+    "title": "Additional Middleware (CORS, Rate Limiting, Logging)",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": [
+      "US-007"
+    ]
+  },
+  {
+    "id": "US-009",
+    "title": "Testing Infrastructure (pytest fixtures)",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": [
+      "US-004"
+    ]
+  },
+  {
+    "id": "US-010",
+    "title": "Database Seeding (Demo Accounts)",
+    "tier": 1,
+    "priority": "high",
+    "dependencies": [
+      "US-004",
+      "US-005"
+    ]
+  },
+  {
+    "id": "US-011",
+    "title": "Auth Endpoints (Register, Login, Refresh)",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-006",
+      "US-007"
+    ]
+  },
+  {
+    "id": "US-012",
+    "title": "Quest List Endpoint (Browse Quests)",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-004",
+      "US-011"
+    ]
+  },
+  {
+    "id": "US-013",
+    "title": "Quest Detail Endpoint",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-012"
+    ]
+  },
+  {
+    "id": "US-014",
+    "title": "Quest Acceptance Endpoint",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-013"
+    ]
+  },
+  {
+    "id": "US-015",
+    "title": "Quest Service Layer (Business Logic)",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-014"
+    ]
+  },
+  {
+    "id": "US-016",
+    "title": "My Quests Endpoint (User Progress)",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-014"
+    ]
+  },
+  {
+    "id": "US-017",
+    "title": "Objective Progress Endpoint",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-016"
+    ]
+  },
+  {
+    "id": "US-018",
+    "title": "Evidence Submission Endpoint",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-017"
+    ]
+  },
+  {
+    "id": "US-019",
+    "title": "Objective Completion Logic (Dependencies)",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-018"
+    ]
+  },
+  {
+    "id": "US-020",
+    "title": "Quest Completion Endpoint",
+    "tier": 2,
+    "priority": "high",
+    "dependencies": [
+      "US-019"
+    ]
+  },
+  {
+    "id": "US-021",
+    "title": "Points Calculation Service",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-020"
+    ]
+  },
+  {
+    "id": "US-022",
+    "title": "Achievement System (Definitions)",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-021"
+    ]
+  },
+  {
+    "id": "US-023",
+    "title": "Achievement Unlocking Service",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-022"
+    ]
+  },
+  {
+    "id": "US-024",
+    "title": "User Achievements Endpoint",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-023"
+    ]
+  },
+  {
+    "id": "US-025",
+    "title": "Leaderboard Endpoint",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-021"
+    ]
+  },
+  {
+    "id": "US-026",
+    "title": "Skill Tier System (Calculation)",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-021"
+    ]
+  },
+  {
+    "id": "US-027",
+    "title": "Activity Streak Tracking",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-021"
+    ]
+  },
+  {
+    "id": "US-028",
+    "title": "Notification System (Create and List)",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-011"
+    ]
+  },
+  {
+    "id": "US-029",
+    "title": "Mark Notification as Read",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-028"
+    ]
+  },
+  {
+    "id": "US-030",
+    "title": "GM Quest Creation Endpoint",
+    "tier": 4,
+    "priority": "low",
+    "dependencies": [
+      "US-011"
+    ]
+  },
+  {
+    "id": "US-031",
+    "title": "GM Quest Management (Edit, Publish, Archive)",
+    "tier": 4,
+    "priority": "low",
+    "dependencies": [
+      "US-030"
+    ]
+  },
+  {
+    "id": "US-032",
+    "title": "GM Evidence Review Queue",
+    "tier": 4,
+    "priority": "low",
+    "dependencies": [
+      "US-018"
+    ]
+  },
+  {
+    "id": "US-033",
+    "title": "GM Evidence Approval/Rejection",
+    "tier": 4,
+    "priority": "low",
+    "dependencies": [
+      "US-032"
+    ]
+  },
+  {
+    "id": "US-034",
+    "title": "Extension Request Handling",
+    "tier": 4,
+    "priority": "low",
+    "dependencies": [
+      "US-032"
+    ]
+  },
+  {
+    "id": "US-035",
+    "title": "GM Role Management (Admin)",
+    "tier": 4,
+    "priority": "low",
+    "dependencies": [
+      "US-007"
+    ]
+  },
+  {
+    "id": "US-036",
+    "title": "User Profile Endpoints (Get and Update)",
+    "tier": 5,
+    "priority": "low",
+    "dependencies": [
+      "US-011"
+    ]
+  },
+  {
+    "id": "US-037",
+    "title": "Privacy Settings",
+    "tier": 5,
+    "priority": "low",
+    "dependencies": [
+      "US-025",
+      "US-036"
+    ]
+  },
+  {
+    "id": "US-038",
+    "title": "Email Preferences",
+    "tier": 5,
+    "priority": "low",
+    "dependencies": [
+      "US-036"
+    ]
+  },
+  {
+    "id": "US-039",
+    "title": "Data Export Endpoint (GDPR)",
+    "tier": 5,
+    "priority": "low",
+    "dependencies": [
+      "US-036"
+    ]
+  },
+  {
+    "id": "US-040",
+    "title": "Category and Chapter Management (Admin)",
+    "tier": 5,
+    "priority": "low",
+    "dependencies": [
+      "US-035"
+    ]
+  },
+  {
+    "id": "US-041",
+    "title": "Frontend API Client",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-011"
+    ]
+  },
+  {
+    "id": "US-042",
+    "title": "Replace Supabase Auth with Backend Auth",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-041"
+    ]
+  },
+  {
+    "id": "US-043",
+    "title": "Replace Quest Hooks with API Calls",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-041",
+      "US-012"
+    ]
+  },
+  {
+    "id": "US-044",
+    "title": "Replace Objective and Evidence Hooks",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-043",
+      "US-017"
+    ]
+  },
+  {
+    "id": "US-045",
+    "title": "Replace Gamification Hooks (Leaderboard, Achievements)",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-043",
+      "US-025"
+    ]
+  },
+  {
+    "id": "US-046",
+    "title": "Update E2E Tests for Backend API",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-044"
+    ]
+  },
+  {
+    "id": "US-047",
+    "title": "Remove Supabase Dependencies",
+    "tier": 3,
+    "priority": "medium",
+    "dependencies": [
+      "US-046"
+    ]
+  }
+]
