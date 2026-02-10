@@ -5,7 +5,7 @@
       "kind": "story",
       "title": "FastAPI Project Setup",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-001"
