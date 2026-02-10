@@ -1036,3 +1036,171 @@ Contracts:
 - Custom exception `InvalidTokenError` should be defined in `app.core.exceptions` module
 - JWT payload uses standard claim "sub" for subject (user_id), "exp" for expiration timestamp
 - Expiration timestamps are Unix epoch integers (seconds since 1970-01-01)
+
+## 2026-02-11 01:02 - US-006
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-007
+
+**Preconditions:**
+- Python 3.11+ with FastAPI installed
+- `verify_token()` function exists in `app.core.security` (VERIFIED - line 73-101 in security.py)
+- `InvalidTokenError` exception exists in `app.core.exceptions` (VERIFIED - line 4-7 in exceptions.py)
+- FastAPI app instance exists in `app.main` (VERIFIED - line 38 in main.py)
+- Starlette Request object provides request.state for storing user context
+- Authorization header format: "Bearer <token>"
+
+**False-green risks:**
+1. **Middleware applies to all routes including public ones** - Auth middleware blocks /health, /docs, /auth/* endpoints causing 401s on public routes, tests pass for protected routes but break legitimate public access
+2. **Token extracted but user_id never attached to request.state** - Middleware validates token successfully but forgets to set request.state.user_id, endpoints crash with AttributeError when accessing current_user
+3. **Middleware returns 401 JSON but FastAPI expects HTTPException** - Using custom Response instead of raising HTTPException, breaks FastAPI's error handling and middleware chain, errors don't propagate correctly
+4. **get_current_user dependency doesn't check for missing user_id** - Returns None when user_id not in request.state instead of raising 401, endpoints proceed with None user causing cascading errors
+5. **Route exemption logic uses startswith() without trailing slash** - Exempts "/auth" but not "/authentication", or exempts "/auth/" but not "/auth/login", inconsistent protection
+
+**Required proofs:**
+- GET /health returns {"status": "ok"} without Authorization header (200 OK)
+- GET /docs returns OpenAPI HTML without Authorization header (200 OK)
+- GET /api/v1/user/profile without token returns {"detail": "Missing authorization header"} (401)
+- GET /api/v1/user/profile with invalid token returns {"detail": "Invalid token: ..."} (401)
+- GET /api/v1/user/profile with expired token returns {"detail": "Invalid token: ..."} (401)
+- GET /api/v1/user/profile with valid token returns 200 and profile data
+- Protected endpoint can access user_id via `get_current_user(request)` dependency
+
+**Negative behavior:**
+- No Authorization header on protected route → 401 with JSON error, not crash
+- Malformed Authorization header ("Token xyz" not "Bearer xyz") → 401 with "Invalid authorization format"
+- Valid token on public route → Ignored, route proceeds normally (no 401)
+- Request to protected endpoint after middleware → request.state.user_id accessible as string UUID
+
+**Contracts:**
+- Starlette BaseHTTPMiddleware provides dispatch() pattern for middleware
+- Request object has .state namespace for storing per-request data
+- FastAPI depends() accepts callable that takes Request and returns user_id
+- verify_token() signature: `verify_token(token: str) -> str` (returns user_id, raises InvalidTokenError)
+- HTTPException requires status_code and detail parameters
+- Public routes: ["/health", "/docs", "/redoc", "/openapi.json", "/auth"]
+
+---
+
+## Implementation Results: US-007
+
+**Status:** ✅ COMPLETED
+
+**Acceptance Criteria Verification:**
+
+1. ✅ **Auth middleware in src/app/core/middleware.py**
+   - Extracts Bearer token from Authorization header
+   - Validates token format: "Bearer <token>"
+   - Returns 401 with JSON error if token missing or malformed
+
+2. ✅ **Middleware validates token and attaches user_id**
+   - Uses verify_token() from app.core.security
+   - Attaches user_id to request.state.user_id on success
+   - Returns 401 with detail message on InvalidTokenError
+
+3. ✅ **Returns 401 Unauthorized with JSON error**
+   - Missing token: {"detail": "Missing authorization header"}
+   - Invalid format: {"detail": "Invalid authorization format. Expected 'Bearer <token>'"}
+   - Invalid/expired token: {"detail": "<error message from verify_token>"}
+
+4. ✅ **Dependency function get_current_user in src/app/core/dependencies.py**
+   - Accepts Request parameter for endpoint injection
+   - Extracts user_id from request.state.user_id
+   - Raises HTTPException 401 if user_id not found
+
+5. ✅ **Middleware skips authentication for public routes**
+   - Public paths: /health, /docs, /redoc, /openapi.json, /auth/*
+   - Uses pattern matching: path == public or path.startswith(f"{public}/")
+   - Prevents chicken-and-egg problem (users can't login without /auth access)
+
+6. ✅ **Integration test verification**
+   - GET /api/v1/user/profile without token → 401 (test_protected_route_without_token_returns_401)
+   - GET /api/v1/user/profile with valid token → 200 with user_id (test_protected_route_with_valid_token_returns_200)
+   - 11 comprehensive integration tests all passing
+
+**Observable Proofs:**
+
+```bash
+# All integration tests pass
+PYTHONPATH=src python -m pytest tests/integration/test_auth_middleware.py -v
+# 11 passed in 0.25s
+
+# Type checking passes
+PYTHONPATH=src python -m mypy src/app/core/middleware.py src/app/core/dependencies.py src/app/main.py
+# Success: no issues found in 3 source files
+
+# Linting passes
+PYTHONPATH=src python -m ruff check src/app/core/middleware.py src/app/core/dependencies.py src/app/main.py
+# All checks passed!
+```
+
+**Files Created:**
+
+1. `src/app/core/middleware.py` - AuthMiddleware class with JWT validation
+2. `src/app/core/dependencies.py` - get_current_user dependency function
+3. `tests/integration/test_auth_middleware.py` - 11 integration tests
+
+**Files Modified:**
+
+1. `src/app/main.py` - Added AuthMiddleware to app, created test endpoint /api/v1/user/profile
+
+**Key Implementation Details:**
+
+1. **AuthMiddleware (BaseHTTPMiddleware):**
+   - dispatch() method intercepts all requests
+   - PUBLIC_PATHS list defines exempt routes
+   - _is_public_path() checks both exact match and prefix match with trailing slash
+   - Extracts "Bearer <token>" and validates format
+   - Calls verify_token() and catches InvalidTokenError
+   - Sets request.state.user_id for downstream access
+
+2. **get_current_user Dependency:**
+   - Reads user_id from request.state
+   - Type annotation: str | None for getattr result
+   - Raises HTTPException 401 if user_id missing (not None return)
+   - Designed for FastAPI Depends() injection
+
+3. **Test Endpoint (/api/v1/user/profile):**
+   - Uses Depends(get_current_user) for demonstration
+   - Returns user_id from authenticated request
+   - Serves as integration test target
+
+**Anti-False-Green Measures:**
+
+1. ✅ Tests verify public routes work WITHOUT token (not just with token)
+2. ✅ Tests verify multiple token states: missing, malformed, invalid, expired, valid
+3. ✅ Tests verify user_id correctly attached to request.state (not hardcoded)
+4. ✅ Tests verify different users get different user_ids (request isolation)
+5. ✅ Dependency raises exception on missing user_id (not None return)
+6. ✅ Middleware uses JSONResponse (not plain dict causing serialization issues)
+
+**Test Coverage:**
+
+| Test Case | Purpose | Catches |
+|-----------|---------|---------|
+| test_public_route_health_no_auth_required | Health check accessible without auth | Middleware blocking monitoring |
+| test_public_route_docs_no_auth_required | Docs accessible without auth | Middleware blocking documentation |
+| test_protected_route_without_token_returns_401 | Missing token rejected | Middleware allowing unauthorized access |
+| test_protected_route_with_invalid_token_format_returns_401 | Malformed header rejected | Middleware accepting non-Bearer tokens |
+| test_protected_route_with_malformed_token_returns_401 | Invalid JWT rejected | verify_token() not called |
+| test_protected_route_with_expired_token_returns_401 | Expired token rejected | Expiration not checked |
+| test_protected_route_with_valid_token_returns_200 | Valid token grants access | Middleware rejecting valid tokens |
+| test_middleware_attaches_user_id_to_request_state | user_id available in request.state | Middleware forgetting to set user_id |
+| test_public_auth_routes_no_token_required | /auth/* accessible without token | Login endpoint blocked |
+| test_dependency_returns_user_id_when_authenticated | Dependency extracts user_id | Dependency not reading request.state |
+| test_multiple_requests_with_different_users | Request isolation works | Global state sharing user_id |
+
+**Quality Gates:**
+- ✅ mypy: Success: no issues found in 3 source files
+- ✅ ruff: All checks passed!
+- ✅ pytest: 11 integration tests passed
+
+---
+
+## 2026-02-11 [current] - US-007
+Status: IMPLEMENTATION_COMPLETE
+All acceptance criteria met. Ready for quality gate validation.
+
+---

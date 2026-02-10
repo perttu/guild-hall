@@ -19,7 +19,8 @@ def create_access_token(user_id: str, expires_delta: timedelta | None = None) ->
 
     Args:
         user_id: User identifier to encode in token
-        expires_delta: Optional custom expiration time. Defaults to settings.ACCESS_TOKEN_EXPIRE_MINUTES
+        expires_delta: Optional custom expiration time.
+            Defaults to settings.ACCESS_TOKEN_EXPIRE_MINUTES
 
     Returns:
         JWT token string

@@ -73,7 +73,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-006"
+        "storyId": "US-006",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -81,11 +83,14 @@
       "kind": "story",
       "title": "Auth Middleware (JWT Verification)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-007"
-      }
+      },
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error:         HTTPException: 401 if user_id not found in request state",
+      "reviewSkippedAt": "2026-02-10T23:07:52Z"
     },
     {
       "id": "US-008",
