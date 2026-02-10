@@ -8,7 +8,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-001"
+        "storyId": "US-001",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -16,11 +18,14 @@
       "kind": "story",
       "title": "Docker Compose Development Environment",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-002"
-      }
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770761949-3489"
+      ]
     },
     {
       "id": "US-003",
@@ -516,6 +521,34 @@
       "context": {
         "storyId": "US-047"
       }
+    },
+    {
+      "id": "FIX-REVIEW-1770761949-22455",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: docker-compose.dev.yml:1 – Story US-002 requires a Redis ser...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-002",
+        "issue": "docker-compose.dev.yml:1 – Story US-002 requires a Redis service plus a REDIS_URL env var, but the compose file only defines postgres/backend/frontend; Redis is completely missing so developers cannot bring up the required cache dependency or satisfy the documented environment variables."
+      },
+      "createdAt": "2026-02-10T22:19:09Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770761949-3489",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: docker-compose.dev.yml:1 – Acceptance criteria also call for...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-002",
+        "issue": "docker-compose.dev.yml:1 – Acceptance criteria also call for a background worker service with proper depends_on/healthcheck, yet no worker container is defined; background jobs can’t be run during local development, so the requested workflow is broken."
+      },
+      "createdAt": "2026-02-10T22:19:09Z",
+      "attempts": 0
     }
   ],
   "metrics": {

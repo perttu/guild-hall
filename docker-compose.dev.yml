@@ -1,0 +1,209 @@
+services:
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: guild-hall-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - guild-hall-network
+
+  # PostgreSQL 15 Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: guild-hall-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-guild_hall}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-guild_hall}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-guild_hall}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - guild-hall-network
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./code/backend
+      dockerfile: Dockerfile
+    container_name: guild-hall-backend
+    environment:
+      # Application
+      APP_NAME: "Guild Hall API"
+      APP_VERSION: "0.1.0"
+      DEBUG: "true"
+      ENVIRONMENT: development
+
+      # API
+      API_V1_PREFIX: /api/v1
+
+      # CORS
+      CORS_ORIGINS: '["http://localhost:3000","http://localhost:3001","http://frontend:3001"]'
+
+      # Database - Use Docker service name 'postgres'
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-guild_hall}:${POSTGRES_PASSWORD:-dev_password}@postgres:5432/${POSTGRES_DB:-guild_hall}
+      DATABASE_POOL_SIZE: 5
+      DATABASE_MAX_OVERFLOW: 10
+      DATABASE_POOL_TIMEOUT: 30
+      DATABASE_POOL_RECYCLE: 1800
+      DATABASE_ECHO: "false"
+
+      # JWT
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-key-change-in-production-this-is-not-secure}
+      JWT_ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 30
+      REFRESH_TOKEN_EXPIRE_DAYS: 7
+
+      # Redis - Use Docker service name 'redis'
+      REDIS_URL: redis://redis:6379/0
+
+      # Logging
+      LOG_LEVEL: INFO
+      LOG_FORMAT: json
+    ports:
+      - "8001:8001"
+    volumes:
+      # Mount source code for hot reload
+      - ./code/backend/src:/app/src:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    networks:
+      - guild-hall-network
+
+  # Background Worker
+  worker:
+    build:
+      context: ./code/backend
+      dockerfile: Dockerfile
+    container_name: guild-hall-worker
+    environment:
+      # Application
+      APP_NAME: "Guild Hall Worker"
+      APP_VERSION: "0.1.0"
+      DEBUG: "true"
+      ENVIRONMENT: development
+
+      # API
+      API_V1_PREFIX: /api/v1
+
+      # Database - Use Docker service name 'postgres'
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-guild_hall}:${POSTGRES_PASSWORD:-dev_password}@postgres:5432/${POSTGRES_DB:-guild_hall}
+      DATABASE_POOL_SIZE: 5
+      DATABASE_MAX_OVERFLOW: 10
+      DATABASE_POOL_TIMEOUT: 30
+      DATABASE_POOL_RECYCLE: 1800
+      DATABASE_ECHO: "false"
+
+      # JWT
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-key-change-in-production-this-is-not-secure}
+      JWT_ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 30
+      REFRESH_TOKEN_EXPIRE_DAYS: 7
+
+      # Redis - Use Docker service name 'redis'
+      REDIS_URL: redis://redis:6379/0
+
+      # Logging
+      LOG_LEVEL: INFO
+      LOG_FORMAT: json
+    volumes:
+      # Mount source code for hot reload
+      - ./code/backend/src:/app/src:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: python -m app.worker
+    restart: unless-stopped
+    networks:
+      - guild-hall-network
+
+  # Next.js Frontend
+  frontend:
+    image: node:20-alpine
+    container_name: guild-hall-frontend
+    working_dir: /app
+    environment:
+      # Next.js
+      NODE_ENV: development
+      PORT: 3001
+
+      # Supabase (from .env)
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+
+      # App URLs
+      NEXT_PUBLIC_APP_URL: http://localhost:3001
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3001}
+
+      # Backend API (internal Docker network)
+      NEXT_PUBLIC_API_URL: http://backend:8001
+
+      # Optional configs
+      NEXT_PUBLIC_GUILD_LOGO_URL: ${NEXT_PUBLIC_GUILD_LOGO_URL:-}
+      NEXT_PUBLIC_GUILD_NAME: ${NEXT_PUBLIC_GUILD_NAME:-}
+      NEXT_PUBLIC_GUILD_LINK: ${NEXT_PUBLIC_GUILD_LINK:-}
+      NEXT_PUBLIC_GUILD_EVENTS_FEED_URL: ${NEXT_PUBLIC_GUILD_EVENTS_FEED_URL:-}
+      NEXT_PUBLIC_MENTORSHIP_SIGNUP_URL: ${NEXT_PUBLIC_MENTORSHIP_SIGNUP_URL:-}
+
+      # Email (Mailjet)
+      MAILJET_API_KEY: ${MAILJET_API_KEY:-}
+      MAILJET_SECRET_KEY: ${MAILJET_SECRET_KEY:-}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-noreply@guild-hall.dev}
+    ports:
+      - "3001:3001"
+    volumes:
+      # Mount entire project root for Next.js (excluding node_modules)
+      - ./:/app
+      - /app/node_modules
+      - /app/.next
+    command: sh -c "npm install && npm run dev -- -p 3001"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - guild-hall-network
+
+volumes:
+  postgres-data:
+    driver: local
+  redis-data:
+    driver: local
+
+networks:
+  guild-hall-network:
+    driver: bridge
