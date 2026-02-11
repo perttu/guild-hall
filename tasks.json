@@ -213,7 +213,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-017"
+        "storyId": "US-017",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -221,8 +223,8 @@
       "kind": "story",
       "title": "Evidence Submission Endpoint",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-018"
       }

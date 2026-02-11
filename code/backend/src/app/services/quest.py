@@ -513,3 +513,135 @@ class QuestService:
             results.append((objective, user_objective))
 
         return results
+
+    async def submit_objective_evidence(
+        self, user_id: str, objective_id: UUID, evidence: str
+    ) -> UserObjective:
+        """
+        Submit evidence for an objective.
+
+        Business Rules:
+        - User must have accepted the parent quest (UserQuest record exists)
+        - Objective must be unlocked (no dependency or dependency is approved)
+        - Evidence must not be empty if evidence is required
+
+        Creates/Updates:
+        - UserObjective record with status='submitted', evidence=evidence, submitted_at=now()
+        - Notification for all GMs with type='evidence_submitted'
+
+        Args:
+            user_id: User ID (UUID string)
+            objective_id: Objective UUID
+            evidence: Evidence text submitted by user
+
+        Returns:
+            Updated UserObjective record
+
+        Raises:
+            HTTPException: 404 if objective not found or quest not accepted,
+                          400 if objective is locked (dependencies not met),
+                          422 if evidence validation fails
+        """
+        user_uuid = UUID(user_id)
+
+        # Load objective with quest relationship
+        objective_query = (
+            select(Objective)
+            .where(Objective.id == objective_id)
+            .options(selectinload(Objective.quest))
+        )
+        objective_result = await self.db.execute(objective_query)
+        objective = objective_result.scalar_one_or_none()
+
+        if objective is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Objective with id {objective_id} not found",
+            )
+
+        # Check if user has accepted the parent quest
+        user_quest_query = select(UserQuest).where(
+            UserQuest.user_id == user_uuid,
+            UserQuest.quest_id == objective.quest_id,
+        )
+        user_quest_result = await self.db.execute(user_quest_query)
+        user_quest = user_quest_result.scalar_one_or_none()
+
+        if user_quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="You must accept the quest before submitting evidence for its objectives",
+            )
+
+        # Validate evidence if required
+        if objective.evidence_required and not evidence.strip():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Evidence is required for this objective",
+            )
+
+        # Check if objective is unlocked (validate dependencies)
+        if objective.depends_on_id is not None:
+            # Load dependency's UserObjective to check if approved
+            dependency_user_objective_query = select(UserObjective).where(
+                UserObjective.user_id == user_uuid,
+                UserObjective.objective_id == objective.depends_on_id,
+            )
+            dependency_result = await self.db.execute(dependency_user_objective_query)
+            dependency_user_objective = dependency_result.scalar_one_or_none()
+
+            # If dependency doesn't exist or is not approved, objective is locked
+            if (
+                dependency_user_objective is None
+                or dependency_user_objective.status != "approved"
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="This objective is locked. Complete the required dependency first.",
+                )
+
+        # Check if UserObjective exists, if not create it
+        user_objective_query = select(UserObjective).where(
+            UserObjective.user_id == user_uuid,
+            UserObjective.objective_id == objective_id,
+        )
+        user_objective_result = await self.db.execute(user_objective_query)
+        user_objective = user_objective_result.scalar_one_or_none()
+
+        submitted_at = datetime.now(UTC)
+
+        if user_objective is None:
+            # Create new UserObjective
+            user_objective = UserObjective(
+                user_id=user_uuid,
+                objective_id=objective_id,
+                status="submitted",
+                evidence=evidence,
+                submitted_at=submitted_at,
+            )
+            self.db.add(user_objective)
+        else:
+            # Update existing UserObjective
+            user_objective.status = "submitted"
+            user_objective.evidence = evidence
+            user_objective.submitted_at = submitted_at
+
+        # Create notifications for all GMs
+        gm_users_query = select(User).where(User.role == "gm")
+        gm_users_result = await self.db.execute(gm_users_query)
+        gm_users = gm_users_result.scalars().all()
+
+        for gm_user in gm_users:
+            notification = Notification(
+                user_id=gm_user.id,
+                type="evidence_submitted",
+                message=f"Evidence submitted for objective: {objective.title}",
+                reference_id=objective_id,
+            )
+            self.db.add(notification)
+
+        # Commit transaction
+        await self.db.commit()
+        await self.db.refresh(user_objective)
+
+        return user_objective

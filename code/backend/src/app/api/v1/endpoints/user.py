@@ -10,6 +10,8 @@ from app.schemas.quest import (
     MyQuestResponse,
     ObjectiveProgressResponse,
     QuestDetailResponse,
+    SubmitEvidenceRequest,
+    UserObjectiveResponse,
 )
 from app.services.quest import QuestService
 
@@ -210,3 +212,60 @@ async def get_quest_objectives(
         items.append(item)
 
     return items
+
+
+@router.post(
+    "/objectives/{objective_id}/submit",
+    response_model=UserObjectiveResponse,
+    summary="Submit evidence for an objective",
+    responses={
+        200: {"description": "Evidence submitted successfully"},
+        400: {"description": "Objective is locked (dependencies not met)"},
+        404: {"description": "Objective not found or quest not accepted by user"},
+        422: {"description": "Evidence validation failed"},
+    },
+)
+async def submit_objective_evidence(
+    objective_id: UUID,
+    request: SubmitEvidenceRequest,
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> UserObjectiveResponse:
+    """
+    Submit evidence for a quest objective.
+
+    Business Rules:
+    - User must have accepted the parent quest (UserQuest record exists)
+    - Objective must be unlocked (no dependency or dependency is approved)
+    - Evidence must not be empty/whitespace if evidence_required=true
+
+    Creates/Updates:
+    - UserObjective record with status='submitted', evidence, submitted_at=now()
+    - Notifications for all GM users with type='evidence_submitted'
+
+    Authorization:
+    - Requires authentication (JWT token)
+    - User must have accepted the quest containing this objective
+
+    Returns:
+    - Updated UserObjective with status='submitted'
+
+    Raises:
+    - 404 Not Found: Objective doesn't exist or user hasn't accepted quest
+    - 400 Bad Request: Objective is locked (dependency not completed)
+    - 422 Unprocessable Entity: Evidence is empty when required
+    """
+    service = QuestService(db)
+    user_objective = await service.submit_objective_evidence(
+        user_id, objective_id, request.evidence
+    )
+
+    return UserObjectiveResponse(
+        user_id=user_objective.user_id,
+        objective_id=user_objective.objective_id,
+        status=user_objective.status,
+        evidence=user_objective.evidence,
+        submitted_at=user_objective.submitted_at,
+        reviewed_at=user_objective.reviewed_at,
+        feedback=user_objective.feedback,
+    )

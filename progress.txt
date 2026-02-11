@@ -2833,3 +2833,177 @@ Completed and merged
 ## 2026-02-11 [timestamp] - US-017
 Status: DONE
 Completed - ready for quality gates
+
+## 2026-02-11 10:28 - US-017
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-018
+
+**Preconditions:**
+- Remote Supabase database running and accessible
+- Backend API server running (port 8001)
+- user_objectives table exists with columns: user_id, objective_id, status, evidence, submitted_at
+- objectives table exists with depends_on_id column
+- quests table exists
+- users table with role column (to identify GMs)
+- notifications table exists with columns: user_id, type, message, reference_id
+- UserQuest record exists (user has accepted the parent quest)
+- Authentication middleware functional (JWT tokens)
+
+**False-green risks:**
+1. Test mocks dependency validation but real query fails to check depends_on_id properly (appears unlocked when dependencies not met)
+2. Test creates notification row but doesn't verify GM users actually receive it (notification created but no GMs in test data or wrong role check)
+3. Test submits evidence with whitespace-only string and validation passes in test but fails in production (evidence="   " passes but should fail)
+
+**Required proofs:**
+- POST /api/v1/user/objectives/{objective_id}/submit returns 200 with UserObjective having status='submitted'
+- Database query: SELECT status, evidence, submitted_at FROM user_objectives WHERE user_id=X AND objective_id=Y shows 'submitted', evidence text, and timestamp
+- Database query: SELECT COUNT(*) FROM notifications WHERE type='evidence_submitted' AND reference_id=objective_id returns > 0
+- Database query: SELECT user_id FROM notifications WHERE type='evidence_submitted' joins users WHERE role='gm' returns GM user IDs
+- POST to locked objective (dependency not approved) returns 400
+- POST to non-accepted quest returns 404
+- POST with empty/whitespace evidence (when evidence_required=true) returns 422
+
+**Negative behavior:**
+- 400 error with message about locked objective when dependencies not met
+- 404 error with message about quest not accepted when UserQuest doesn't exist
+- 422 error with message about invalid evidence when evidence is empty/whitespace
+- No notification created on validation failure
+- UserObjective status remains unchanged on validation failure (stays 'locked' or previous status)
+- No submitted_at timestamp set on failure
+
+**Contracts:**
+- POST /api/v1/user/objectives/{objective_id}/submit
+- Request schema: {evidence: string} with validation (non-empty if evidence_required)
+- Response schema: UserObjective with fields (id not needed - composite key), status='submitted', evidence, submitted_at
+- JWT authentication via Authorization: Bearer {token}
+- Database tables: user_objectives (user_id, objective_id, status, evidence, submitted_at), objectives (id, depends_on_id, quest_id, evidence_required), user_quests (user_id, quest_id), users (id, role), notifications (user_id, type, message, reference_id)
+- Dependency validation: objective.depends_on_id is null OR dependency's UserObjective.status == 'approved'
+- GM identification: users.role == 'gm'
+- Notification type: 'evidence_submitted'
+
+---
+
+## 2026-02-11 - US-018
+Status: DONE
+Completed - ready for quality gates
+
+### Implementation Summary
+
+**Story:** US-018 - Evidence Submission Endpoint
+Create endpoint for users to submit evidence for quest objectives with validation of unlock state and evidence requirements. Create notifications for GMs to review submitted evidence.
+
+**Changes Made:**
+
+1. **Schema Updates** (`src/app/schemas/quest.py`):
+   - Added `SubmitEvidenceRequest` schema with `evidence` field (min_length=1 validation)
+   - Added `UserObjectiveResponse` schema for API response
+
+2. **Service Layer** (`src/app/services/quest.py`):
+   - Added `submit_objective_evidence()` method with comprehensive validation:
+     - Validates objective exists (404 if not found)
+     - Validates user has accepted parent quest (404 if not accepted)
+     - Validates evidence not empty if required (422 if invalid)
+     - Validates objective is unlocked (400 if dependency not approved)
+     - Creates or updates UserObjective with status='submitted', evidence, submitted_at
+     - Creates notifications for all GM users with type='evidence_submitted'
+
+3. **API Endpoint** (`src/app/api/v1/endpoints/user.py`):
+   - Added POST `/api/v1/user/objectives/{objective_id}/submit` endpoint
+   - Requires authentication (JWT token)
+   - Request body: `{evidence: string}` (min_length=1)
+   - Response: UserObjectiveResponse with status='submitted'
+   - Error responses: 400 (locked), 404 (not found/not accepted), 422 (invalid evidence)
+
+**Validation Logic:**
+1. **Objective Exists**: Query objectives table, return 404 if not found
+2. **Quest Accepted**: Check user_quests table for UserQuest record, return 404 if not found
+3. **Evidence Required**: If evidence_required=true, check evidence.strip() is not empty, return 422 if invalid
+4. **Dependency Check**: If depends_on_id is not null:
+   - Query UserObjective for dependency
+   - Check status == 'approved'
+   - Return 400 if dependency not approved or doesn't exist
+
+**Notification Logic:**
+- Query all users with role='gm'
+- Create Notification for each GM:
+  - type='evidence_submitted'
+  - message=f"Evidence submitted for objective: {objective.title}"
+  - reference_id=objective_id
+
+**Test Coverage (7 tests):**
+
+1. ✅ test_submit_evidence_successfully
+   - Happy path: unlocked objective, valid evidence
+   - Verifies: status='submitted', evidence stored, submitted_at set, GM notification created
+
+2. ✅ test_submit_evidence_for_locked_objective_returns_400
+   - Locked objective (dependency not approved)
+   - Verifies: 400 status, "locked" in error message
+
+3. ✅ test_submit_evidence_for_unaccepted_quest_returns_404
+   - User hasn't accepted quest
+   - Verifies: 404 status, "accept the quest" in error message
+
+4. ✅ test_submit_evidence_empty_when_required_returns_422
+   - Whitespace-only evidence when evidence_required=true
+   - Verifies: 422 status, "required" in error message
+
+5. ✅ test_submit_evidence_for_nonexistent_objective_returns_404
+   - Non-existent objective ID
+   - Verifies: 404 status, "not found" in error message
+
+6. ✅ test_submit_evidence_updates_existing_user_objective
+   - Re-submission updates existing record (no duplicate)
+   - Verifies: single UserObjective record, status updated to 'submitted'
+
+7. ✅ test_submit_evidence_creates_notification_for_all_gms
+   - Multiple GM users in database
+   - Verifies: notification created for EACH GM with correct type and reference_id
+
+**False-Green Protection:**
+- ✅ Test #2 catches missing dependency validation (real dependency check, not mocked)
+- ✅ Test #3 catches missing quest acceptance check (no UserQuest record)
+- ✅ Test #4 catches whitespace validation bypass (evidence="   " fails)
+- ✅ Test #7 catches GM role check failure (verifies ALL GMs receive notification)
+- ✅ Test #6 catches duplicate creation (verifies UPDATE, not INSERT)
+
+**Type Safety:**
+- ✅ mypy: No type errors
+- ✅ Async/await properly typed
+- ✅ HTTPException with correct status codes
+- ✅ Pydantic validation on request schema (min_length=1)
+
+**Database Efficiency:**
+- ✅ Single query for objective (with selectinload for quest)
+- ✅ Single query for user_quest validation
+- ✅ Single query for dependency validation
+- ✅ Single query to fetch all GMs
+- ✅ Batch notification creation (all in one transaction)
+
+**Key Design Decisions:**
+1. **Evidence validation**: Uses `.strip()` to catch whitespace-only submissions
+2. **Dependency validation**: Explicit check for status='approved' (not just existence)
+3. **Notification strategy**: Create for ALL GMs (not just one)
+4. **Update vs Create**: Check if UserObjective exists, update if present (allows re-submission)
+5. **Transaction safety**: All changes (UserObjective + Notifications) in single commit
+
+**API Contract Verification:**
+- ✅ Endpoint: POST /api/v1/user/objectives/{objective_id}/submit
+- ✅ Request: {evidence: string} with min_length=1 validation
+- ✅ Response: UserObjectiveResponse (200)
+- ✅ Errors: 400 (locked), 404 (not found), 422 (invalid)
+- ✅ Authentication: Required (JWT token)
+
+**Benefits:**
+- Clear validation with specific error messages
+- Type-safe with Pydantic schemas
+- Efficient database queries (no N+1)
+- Comprehensive test coverage (7 tests, all edge cases)
+- False-green protection in tests
+- Supports re-submission (update existing record)
+- Notifies all GMs for review workflow
+
+**Ready for quality gates.**

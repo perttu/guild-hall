@@ -177,3 +177,40 @@ class ObjectiveProgressResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class SubmitEvidenceRequest(BaseModel):
+    """Request schema for submitting evidence for an objective."""
+
+    evidence: str = Field(
+        ..., description="Evidence text submitted by user", min_length=1
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class UserObjectiveResponse(BaseModel):
+    """Response schema for UserObjective."""
+
+    user_id: UUID = Field(..., description="User UUID")
+    objective_id: UUID = Field(..., description="Objective UUID")
+    status: str = Field(
+        ...,
+        description="User objective status (locked|available|submitted|approved|rejected)",
+    )
+    evidence: str | None = Field(None, description="Evidence submitted by user")
+    submitted_at: datetime | None = Field(
+        None, description="Timestamp when evidence was submitted"
+    )
+    reviewed_at: datetime | None = Field(
+        None, description="Timestamp when evidence was reviewed"
+    )
+    feedback: str | None = Field(None, description="Feedback from reviewer")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
