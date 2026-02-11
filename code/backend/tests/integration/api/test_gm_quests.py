@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, hash_password
-from app.db.models import Category, Objective, Quest, User
+from app.db.models import Category, Objective, Quest, User, UserQuest
 
 
 @pytest.mark.asyncio
@@ -472,3 +472,464 @@ async def test_create_quest_invalid_category_validation_error(
     assert "detail" in data
     assert "category" in data["detail"].lower()
     assert str(fake_category_id) in data["detail"]
+
+
+# Tests for US-031: GM Quest Management (Edit, Publish, Archive)
+
+
+@pytest.mark.asyncio
+async def test_update_quest_as_gm_success(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test GM user can successfully update a draft quest."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create category
+    category = Category(name="Test Category", icon="test-icon")
+    db_session.add(category)
+    await db_session.flush()
+
+    # Create draft quest with objectives
+    quest = Quest(
+        title="Original Title",
+        description="Original Description",
+        points=100,
+        difficulty="easy",
+        status="draft",
+        category_id=category.id,
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    objective = Objective(
+        quest_id=quest.id,
+        title="Test Objective",
+        description="Test",
+        evidence_required=True,
+        evidence_type="text",
+        order=1,
+    )
+    db_session.add(objective)
+    await db_session.commit()
+
+    # Create JWT token for GM user
+    access_token = create_access_token(user_id=str(gm_user.id))
+
+    # Update quest
+    update_data = {
+        "title": "Updated Title",
+        "points": 200,
+        "difficulty": "hard",
+    }
+
+    response = await async_client.put(
+        f"/api/v1/gm/quests/{quest.id}",
+        json=update_data,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify updated fields
+    assert data["title"] == "Updated Title"
+    assert data["points"] == 200
+    assert data["difficulty"] == "hard"
+    # Verify unchanged fields
+    assert data["description"] == "Original Description"
+    assert data["status"] == "draft"
+
+    # Verify database was actually updated
+    await db_session.refresh(quest)
+    assert quest.title == "Updated Title"
+    assert quest.points == 200
+
+
+@pytest.mark.asyncio
+async def test_update_quest_as_non_gm_forbidden(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test non-GM user cannot update quests (returns 403)."""
+    # Create regular user
+    regular_user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Regular User",
+        role="user",
+        points=0,
+    )
+    db_session.add(regular_user)
+    await db_session.flush()
+
+    # Create draft quest
+    quest = Quest(
+        title="Test Quest",
+        description="Test",
+        points=100,
+        difficulty="easy",
+        status="draft",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Create JWT token for regular user
+    access_token = create_access_token(user_id=str(regular_user.id))
+
+    # Attempt to update
+    update_data = {"title": "Updated Title"}
+
+    response = await async_client.put(
+        f"/api/v1/gm/quests/{quest.id}",
+        json=update_data,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_update_quest_published_quest_fails(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test updating published quest returns 400."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create published quest
+    quest = Quest(
+        title="Published Quest",
+        description="Published",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Create JWT token for GM user
+    access_token = create_access_token(user_id=str(gm_user.id))
+
+    # Attempt to update
+    update_data = {"title": "Updated Title"}
+
+    response = await async_client.put(
+        f"/api/v1/gm/quests/{quest.id}",
+        json=update_data,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+    data = response.json()
+    assert "Cannot edit a published quest" in data["detail"]
+
+
+@pytest.mark.asyncio
+async def test_publish_quest_success(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test GM can successfully publish a draft quest."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create draft quest
+    quest = Quest(
+        title="Draft Quest",
+        description="Draft",
+        points=100,
+        difficulty="easy",
+        status="draft",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    objective = Objective(
+        quest_id=quest.id,
+        title="Test Objective",
+        description="Test",
+        evidence_required=True,
+        evidence_type="text",
+        order=1,
+    )
+    db_session.add(objective)
+    await db_session.commit()
+
+    # Create JWT token for GM user
+    access_token = create_access_token(user_id=str(gm_user.id))
+
+    # Publish quest
+    response = await async_client.post(
+        f"/api/v1/gm/quests/{quest.id}/publish",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify status changed to published
+    assert data["status"] == "published"
+    assert data["title"] == "Draft Quest"
+
+    # Verify database was actually updated
+    await db_session.refresh(quest)
+    assert quest.status == "published"
+
+    # Verify quest is now visible in public listing
+    public_response = await async_client.get("/api/v1/quests")
+    assert public_response.status_code == 200
+    public_data = public_response.json()
+    quest_ids = [q["id"] for q in public_data["items"]]
+    assert str(quest.id) in quest_ids
+
+
+@pytest.mark.asyncio
+async def test_publish_quest_as_non_gm_forbidden(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test non-GM user cannot publish quests (returns 403)."""
+    # Create regular user
+    regular_user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Regular User",
+        role="user",
+        points=0,
+    )
+    db_session.add(regular_user)
+    await db_session.flush()
+
+    # Create draft quest
+    quest = Quest(
+        title="Draft Quest",
+        description="Draft",
+        points=100,
+        difficulty="easy",
+        status="draft",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Create JWT token for regular user
+    access_token = create_access_token(user_id=str(regular_user.id))
+
+    # Attempt to publish
+    response = await async_client.post(
+        f"/api/v1/gm/quests/{quest.id}/publish",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_archive_quest_success_no_active_users(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test GM can archive quest with no active users."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create published quest
+    quest = Quest(
+        title="Published Quest",
+        description="Published",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    objective = Objective(
+        quest_id=quest.id,
+        title="Test Objective",
+        description="Test",
+        evidence_required=True,
+        evidence_type="text",
+        order=1,
+    )
+    db_session.add(objective)
+    await db_session.commit()
+
+    # Create JWT token for GM user
+    access_token = create_access_token(user_id=str(gm_user.id))
+
+    # Archive quest
+    response = await async_client.post(
+        f"/api/v1/gm/quests/{quest.id}/archive",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify status changed to archived
+    assert data["status"] == "archived"
+
+    # Verify database was actually updated
+    await db_session.refresh(quest)
+    assert quest.status == "archived"
+
+
+@pytest.mark.asyncio
+async def test_archive_quest_fails_with_active_users(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test archiving quest with active users returns 400."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create regular user
+    regular_user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Regular User",
+        role="user",
+        points=0,
+    )
+    db_session.add(regular_user)
+    await db_session.flush()
+
+    # Create published quest
+    quest = Quest(
+        title="Published Quest",
+        description="Published",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=regular_user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Create JWT token for GM user
+    access_token = create_access_token(user_id=str(gm_user.id))
+
+    # Attempt to archive quest
+    response = await async_client.post(
+        f"/api/v1/gm/quests/{quest.id}/archive",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+    data = response.json()
+    assert "Cannot archive quest with" in data["detail"]
+    assert "active user" in data["detail"]
+
+    # Verify quest status unchanged
+    await db_session.refresh(quest)
+    assert quest.status == "published"
+
+
+@pytest.mark.asyncio
+async def test_archive_quest_succeeds_with_completed_users(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test archiving quest succeeds when all users have completed."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create regular user
+    regular_user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Regular User",
+        role="user",
+        points=0,
+    )
+    db_session.add(regular_user)
+    await db_session.flush()
+
+    # Create published quest
+    quest = Quest(
+        title="Published Quest",
+        description="Published",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # User completed quest
+    user_quest = UserQuest(
+        user_id=regular_user.id,
+        quest_id=quest.id,
+        status="completed",
+        accepted_at=datetime.now(UTC) - timedelta(days=7),
+        completed_at=datetime.now(UTC),
+        deadline=datetime.now(UTC),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Create JWT token for GM user
+    access_token = create_access_token(user_id=str(gm_user.id))
+
+    # Archive quest (should succeed)
+    response = await async_client.post(
+        f"/api/v1/gm/quests/{quest.id}/archive",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "archived"

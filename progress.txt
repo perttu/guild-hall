@@ -4398,3 +4398,158 @@ Completed and merged
 Status: DONE
 Batched fixes applied for story US-030
 ---
+
+## 2026-02-11 12:09 - US-030
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-031
+
+**Preconditions:**
+- Remote Supabase database running with quests, user_quests tables
+- SUPABASE_URL and SUPABASE_KEY env vars configured
+- FastAPI backend running on port 8001
+- JWT authentication middleware active
+- GM role exists in user roles/permissions
+- Existing quest with status='draft' for edit testing
+- Existing quest with status='published' for archive testing
+
+**False-green risks:**
+1. Edit endpoint returns 200 but doesn't actually update database (only updates in-memory object)
+2. Publish endpoint sets status='published' but quest still filtered out due to missing published_at timestamp
+3. Archive check passes with mock that always returns empty active UserQuests, but real DB query fails
+4. JWT auth appears to work but doesn't validate GM role, allowing any authenticated user to edit
+5. Transaction rollback on validation error leaves partial updates committed
+
+**Required proofs:**
+- GET /api/v1/gm/quests/{quest_id} returns updated fields after PUT
+- GET /api/v1/quests includes quest after publish (non-GM endpoint)
+- Archive returns 400 when active UserQuests exist with status='accepted'
+- Archive returns 200 and sets status='archived' when no active UserQuests
+- Non-GM user gets 403 on all GM endpoints
+
+**Negative behavior:**
+- Without GM role: 403 Forbidden on all endpoints
+- Edit published quest: 400 Bad Request (or unpublish first)
+- Archive with active users: 400 Bad Request with clear message
+- Missing quest_id: 404 Not Found
+- Invalid quest data: 422 Unprocessable Entity
+
+**Contracts:**
+- Quest model: id, title, description, points, status (draft|published|archived), created_by, published_at
+- UserQuest model: quest_id, user_id, status (accepted|completed|abandoned)
+- Auth dependency: get_current_user returns User with roles/permissions
+- GM permission check: requires 'gm' role or 'quest:manage' permission
+- Supabase client: async query methods, transaction support
+
+---
+
+## 2026-02-11 - US-031
+Status: IN PROGRESS
+Implementing GM quest management (edit, publish, archive) endpoints
+
+## US-031 Implementation Summary
+
+### Features Implemented:
+1. **PUT /api/v1/gm/quests/{quest_id}** - Edit draft quests
+   - GM-only endpoint
+   - Only allows editing quests with status='draft'
+   - Partial updates (only provided fields are updated)
+   - Validates category exists if category_id provided
+   - Returns 403 if not GM, 404 if quest not found, 400 if quest is published/archived
+
+2. **POST /api/v1/gm/quests/{quest_id}/publish** - Publish draft quests
+   - GM-only endpoint
+   - Changes status from 'draft' to 'published'
+   - Published quests become visible in GET /api/v1/quests
+   - Returns 400 if quest is not draft
+
+3. **POST /api/v1/gm/quests/{quest_id}/archive** - Archive quests
+   - GM-only endpoint
+   - Changes status to 'archived'
+   - Validates no active UserQuests exist (status='accepted')
+   - Returns 400 with count if active users found
+   - Succeeds if all UserQuests are 'completed' or 'abandoned'
+
+### Files Modified:
+- `code/backend/src/app/schemas/quest.py` - Added QuestUpdateRequest schema
+- `code/backend/src/app/services/quest.py` - Added update_quest, publish_quest, archive_quest methods
+- `code/backend/src/app/api/v1/endpoints/gm.py` - Added three new endpoints
+
+### Tests Added:
+- **Unit tests** (test_quest_service.py): 12 new tests covering:
+  - Update quest success and error cases (not GM, not found, published quest)
+  - Publish quest success and error cases (not GM, already published)
+  - Archive quest with active/completed users validation
+
+- **Integration tests** (test_gm_quests.py): 8 new tests covering:
+  - Full HTTP request/response cycle for all endpoints
+  - Authorization checks (GM vs non-GM)
+  - Business logic validation (draft-only edits, active users blocking archive)
+  - Database state verification
+
+### Type Safety:
+- All code passes mypy type checking with no errors
+- All service methods properly typed with return types and exceptions documented
+
+### Business Rules Enforced:
+✓ Only GM users can access these endpoints (403 for non-GM)
+✓ Can only edit draft quests (400 for published/archived)
+✓ Publish only allows draft→published transition
+✓ Archive blocks if ANY UserQuest has status='accepted'
+✓ Archive succeeds if all UserQuests are completed/abandoned
+✓ Partial updates supported for edit endpoint
+✓ Category validation on update (422 if not found)
+
+### API Documentation:
+- All endpoints have comprehensive OpenAPI docstrings
+- Request/response schemas fully documented
+- Error codes documented (200, 400, 403, 404, 422)
+
+Status: IMPLEMENTATION COMPLETE
+Tests require database connection for execution - quality gates will run automatically
+
+## 2026-02-11 12:20 - FIX-REVIEW-1770805102-22961
+Status: DONE
+Batched fixes applied for story US-031
+---
+
+## Socratic Analysis: US-031
+
+### 1. Preconditions
+- Supabase database must be accessible remotely
+- Quest, User, UserQuest, Objective models exist in database
+- Authentication middleware must be configured to validate JWT tokens
+- GM role must be properly assigned to users in User table
+- Categories must exist for quest creation
+
+### 2. False-Green Risks
+1. GM authorization check passes but user role='user' (auth middleware could fail silently)
+2. Archive endpoint returns 200 but status='accepted' UserQuests still exist (count query could have wrong WHERE clause)
+3. Update endpoint returns 200 for published quest (status check could be bypassed)
+4. Publish endpoint makes quest appear in GET /api/v1/quests but status still 'draft' in DB (transaction not committed)
+5. Tests pass with mocked DB but real Supabase constraints violated (foreign key violations)
+
+### 3. Required Proofs
+- PUT /api/v1/gm/quests/{quest_id} returns 200 with updated fields in response JSON
+- Database record shows updated values after PUT request
+- POST /api/v1/gm/quests/{quest_id}/publish changes status from 'draft' to 'published' in DB
+- Published quest appears in GET /api/v1/quests response items array
+- POST /api/v1/gm/quests/{quest_id}/archive with active UserQuest returns 400 with "active user" in detail
+- Archive with no active users returns 200 and status='archived' in DB
+
+### 4. Negative Behavior
+- Non-GM user calling PUT/POST endpoints returns 403 with "gm" or "GM" in error detail
+- Attempting to update published quest returns 400 with "Cannot edit" in detail
+- Attempting to archive quest with active users returns 400 with "Cannot archive" in detail
+- Attempting to publish non-draft quest returns 400 with "Only draft" in detail
+
+### 5. Minimal Contracts
+- Quest model: id (UUID), title, description, points, difficulty, status ('draft'|'published'|'archived'), category_id
+- User model: id (UUID), role ('user'|'gm')
+- UserQuest model: user_id, quest_id, status ('accepted'|'completed'|'abandoned')
+- QuestService methods: update_quest, publish_quest, archive_quest
+- Auth dependency: get_current_user returns user_id (UUID string)
+
+---

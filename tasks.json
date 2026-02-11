@@ -382,7 +382,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-030"
+        "storyId": "US-030",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -390,11 +392,14 @@
       "kind": "story",
       "title": "GM Quest Management (Edit, Publish, Archive)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-031"
-      }
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770805102-22961"
+      ]
     },
     {
       "id": "US-032",
@@ -668,6 +673,20 @@
         "issue": "CRITICAL (code/backend/src/app/services/quest.py:613): `create_quest_with_objectives` never verifies that the supplied `category_id` refers to an existing category or converts DB integrity errors into a user-facing response. If a client posts any well-formed but non-existent UUID, the `Quest` insert violates the FK and FastAPI responds with a 500 instead of the 4xx validation error required by US-030. Add a select/load of the category (and raise 404/422 when missing) or catch the `IntegrityError` so invalid data doesn’t crash the endpoint."
       },
       "createdAt": "2026-02-11T09:58:53Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770805102-22961",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Updating a quest’s category returns stale data. `QuestServic...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-031",
+        "issue": "Updating a quest’s category returns stale data. `QuestService.update_quest` loads the quest with `selectinload(Quest.category)` and later only updates `quest.category_id` before committing (`code/backend/src/app/services/quest.py:927-959`). The cached `quest.category` relationship is never reassigned or reloaded, and `Session.refresh` only reloads scalar columns, so the endpoint response built from `quest.category` in `update_quest` (`code/backend/src/app/api/v1/endpoints/gm.py:158-188`) still contains the old category object even though the database row now points to the new category. Clients therefore receive incorrect data immediately after updating and cannot tell that the category change succeeded, violating the requirement that the PUT endpoint update quest fields. Reload the quest (e.g., re-query with `selectinload` or `refresh`/`expire` the relationship) or assign the fetched `Category` object back to `quest.category` whenever `category_id` changes so that the API returns the actual updated category."
+      },
+      "createdAt": "2026-02-11T10:18:22Z",
       "attempts": 1
     }
   ],

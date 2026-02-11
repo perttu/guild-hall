@@ -843,3 +843,265 @@ class QuestService:
         await self.db.refresh(user_objective)
 
         return user_objective
+
+    async def update_quest(
+        self,
+        user_id: str,
+        quest_id: UUID,
+        title: str | None = None,
+        description: str | None = None,
+        points: int | None = None,
+        difficulty: str | None = None,
+        category_id: UUID | None = None,
+        acceptance_deadline: datetime | None = None,
+        completion_days: int | None = None,
+    ) -> Quest:
+        """
+        Update a quest (GM only, draft quests only).
+
+        Business Rules:
+        - User must have role='gm' (403 if not)
+        - Quest must exist (404 if not)
+        - Quest must have status='draft' (400 if not)
+        - Category must exist if category_id is provided (422 if not)
+        - Only updates fields that are provided (partial update)
+
+        Args:
+            user_id: User ID (UUID string) - must be GM
+            quest_id: Quest UUID
+            title: New quest title (optional)
+            description: New quest description (optional)
+            points: New points value (optional)
+            difficulty: New difficulty (optional)
+            category_id: New category UUID (optional)
+            acceptance_deadline: New acceptance deadline (optional)
+            completion_days: New completion days (optional)
+
+        Returns:
+            Updated Quest with related category and objectives loaded
+
+        Raises:
+            HTTPException: 403 if user is not GM,
+                          404 if quest not found,
+                          400 if quest is published/archived,
+                          422 if category not found
+        """
+        user_uuid = UUID(user_id)
+
+        # Verify user is GM
+        user_query = select(User).where(User.id == user_uuid)
+        user_result = await self.db.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if user is None or user.role != "gm":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only GM users can update quests",
+            )
+
+        # Load quest
+        query = (
+            select(Quest)
+            .where(Quest.id == quest_id)
+            .options(
+                selectinload(Quest.category),
+                selectinload(Quest.objectives),
+            )
+        )
+        result = await self.db.execute(query)
+        quest = result.scalar_one_or_none()
+
+        if quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Quest with id {quest_id} not found",
+            )
+
+        # Check quest status - only allow editing draft quests
+        if quest.status != "draft":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot edit a {quest.status} quest. Only draft quests can be edited.",
+            )
+
+        # Verify category exists if category_id is provided
+        if category_id is not None:
+            from app.db.models.category import Category
+
+            category_query = select(Category).where(Category.id == category_id)
+            category_result = await self.db.execute(category_query)
+            category = category_result.scalar_one_or_none()
+
+            if category is None:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Category with id {category_id} not found",
+                )
+
+        # Update fields (only if provided)
+        if title is not None:
+            quest.title = title
+        if description is not None:
+            quest.description = description
+        if points is not None:
+            quest.points = points
+        if difficulty is not None:
+            quest.difficulty = difficulty
+        if category_id is not None:
+            quest.category_id = category_id
+            # Assign the fetched Category object to ensure fresh data
+            quest.category = category
+        if acceptance_deadline is not None:
+            quest.acceptance_deadline = acceptance_deadline
+        if completion_days is not None:
+            quest.completion_days = completion_days
+
+        # Commit transaction
+        await self.db.commit()
+        await self.db.refresh(quest)
+
+        return quest
+
+    async def publish_quest(self, user_id: str, quest_id: UUID) -> Quest:
+        """
+        Publish a quest (draft -> published).
+
+        Business Rules:
+        - User must have role='gm' (403 if not)
+        - Quest must exist (404 if not)
+        - Quest must have status='draft' (400 if not)
+        - Sets status='published', making quest visible to users
+
+        Args:
+            user_id: User ID (UUID string) - must be GM
+            quest_id: Quest UUID
+
+        Returns:
+            Updated Quest with status='published'
+
+        Raises:
+            HTTPException: 403 if user is not GM,
+                          404 if quest not found,
+                          400 if quest is not draft
+        """
+        user_uuid = UUID(user_id)
+
+        # Verify user is GM
+        user_query = select(User).where(User.id == user_uuid)
+        user_result = await self.db.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if user is None or user.role != "gm":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only GM users can publish quests",
+            )
+
+        # Load quest
+        query = (
+            select(Quest)
+            .where(Quest.id == quest_id)
+            .options(
+                selectinload(Quest.category),
+                selectinload(Quest.objectives),
+            )
+        )
+        result = await self.db.execute(query)
+        quest = result.scalar_one_or_none()
+
+        if quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Quest with id {quest_id} not found",
+            )
+
+        # Check quest status - only allow publishing draft quests
+        if quest.status != "draft":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot publish a {quest.status} quest. Only draft quests can be published.",
+            )
+
+        # Update status to published
+        quest.status = "published"
+
+        # Commit transaction
+        await self.db.commit()
+        await self.db.refresh(quest)
+
+        return quest
+
+    async def archive_quest(self, user_id: str, quest_id: UUID) -> Quest:
+        """
+        Archive a quest.
+
+        Business Rules:
+        - User must have role='gm' (403 if not)
+        - Quest must exist (404 if not)
+        - Cannot archive quest with active UserQuests (status='accepted') - returns 400
+
+        Args:
+            user_id: User ID (UUID string) - must be GM
+            quest_id: Quest UUID
+
+        Returns:
+            Updated Quest with status='archived'
+
+        Raises:
+            HTTPException: 403 if user is not GM,
+                          404 if quest not found,
+                          400 if quest has active UserQuests
+        """
+        user_uuid = UUID(user_id)
+
+        # Verify user is GM
+        user_query = select(User).where(User.id == user_uuid)
+        user_result = await self.db.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if user is None or user.role != "gm":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only GM users can archive quests",
+            )
+
+        # Load quest
+        query = (
+            select(Quest)
+            .where(Quest.id == quest_id)
+            .options(
+                selectinload(Quest.category),
+                selectinload(Quest.objectives),
+            )
+        )
+        result = await self.db.execute(query)
+        quest = result.scalar_one_or_none()
+
+        if quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Quest with id {quest_id} not found",
+            )
+
+        # Check for active UserQuests (status='accepted')
+        active_user_quests_query = select(func.count(UserQuest.user_id)).where(
+            UserQuest.quest_id == quest_id,
+            UserQuest.status == "accepted",
+        )
+        active_count_result = await self.db.execute(active_user_quests_query)
+        active_count = active_count_result.scalar_one()
+
+        if active_count > 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot archive quest with {active_count} active user(s). Users must complete or abandon the quest first.",
+            )
+
+        # Update status to archived
+        quest.status = "archived"
+
+        # Commit transaction
+        await self.db.commit()
+        await self.db.refresh(quest)
+
+        return quest

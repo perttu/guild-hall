@@ -372,3 +372,30 @@ class QuestCreateResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class QuestUpdateRequest(BaseModel):
+    """Request schema for GM users to update a quest."""
+
+    title: str | None = Field(
+        None, description="Quest title", min_length=1, max_length=255
+    )
+    description: str | None = Field(None, description="Quest description")
+    points: int | None = Field(None, description="Points awarded for completion", ge=0)
+    difficulty: str | None = Field(
+        None,
+        description="Quest difficulty level",
+        pattern="^(easy|medium|hard)$",
+    )
+    category_id: UUID | None = Field(None, description="Category UUID")
+    acceptance_deadline: datetime | None = Field(
+        None, description="Deadline to accept quest"
+    )
+    completion_days: int | None = Field(
+        None, description="Days allowed for completion", ge=1
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True

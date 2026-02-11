@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Notification, Quest, UserQuest
+from app.db.models import Category, Notification, Quest, User, UserQuest
 from app.services.quest import QuestService
 
 
@@ -485,7 +485,9 @@ async def test_complete_quest_updates_status_and_timestamp(
 
     # Complete the quest
     before_complete = datetime.now(UTC)
-    user_quest = await service.complete_quest(str(test_user.id), test_quest.id)  # type: ignore[attr-defined]
+    user_quest, points_earned, achievements = await service.complete_quest(
+        str(test_user.id), test_quest.id
+    )  # type: ignore[attr-defined]
     after_complete = datetime.now(UTC)
 
     assert user_quest.status == "completed"
@@ -557,3 +559,429 @@ async def test_abandon_quest_raises_400_if_already_completed(
 
     assert exc_info.value.status_code == 400
     assert "cannot abandon" in exc_info.value.detail.lower()
+
+
+# Tests for US-031: GM Quest Management (Edit, Publish, Archive)
+
+
+@pytest.mark.asyncio
+async def test_update_quest_success_as_gm(db_session: AsyncSession) -> None:
+    """Test GM can successfully update a draft quest."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password="hashed_password",
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create category
+    category = Category(name="Original Category", icon="original-icon")
+    db_session.add(category)
+    await db_session.flush()
+
+    # Create draft quest
+    quest = Quest(
+        title="Original Title",
+        description="Original Description",
+        points=100,
+        difficulty="easy",
+        status="draft",
+        category_id=category.id,
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Update quest
+    service = QuestService(db_session)
+    updated_quest = await service.update_quest(
+        user_id=str(gm_user.id),
+        quest_id=quest.id,
+        title="Updated Title",
+        points=200,
+        difficulty="hard",
+    )
+
+    assert updated_quest.title == "Updated Title"
+    assert updated_quest.points == 200
+    assert updated_quest.difficulty == "hard"
+    assert updated_quest.description == "Original Description"  # Not updated
+
+
+@pytest.mark.asyncio
+async def test_update_quest_raises_403_if_not_gm(db_session: AsyncSession) -> None:
+    """Test update_quest raises 403 if user is not GM."""
+    # Create regular user
+    regular_user = User(
+        email="user@example.com",
+        hashed_password="hashed_password",
+        display_name="Regular User",
+        role="user",
+        points=0,
+    )
+    db_session.add(regular_user)
+    await db_session.flush()
+
+    # Create draft quest
+    quest = Quest(
+        title="Test Quest",
+        description="Test",
+        points=100,
+        difficulty="easy",
+        status="draft",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Attempt to update as regular user
+    service = QuestService(db_session)
+    with pytest.raises(HTTPException) as exc_info:
+        await service.update_quest(
+            user_id=str(regular_user.id),
+            quest_id=quest.id,
+            title="Updated Title",
+        )
+
+    assert exc_info.value.status_code == 403
+    assert "Only GM users" in exc_info.value.detail
+
+
+@pytest.mark.asyncio
+async def test_update_quest_raises_404_if_quest_not_found(
+    db_session: AsyncSession,
+) -> None:
+    """Test update_quest raises 404 if quest does not exist."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password="hashed_password",
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.commit()
+
+    # Attempt to update non-existent quest
+    service = QuestService(db_session)
+    fake_quest_id = uuid4()
+    with pytest.raises(HTTPException) as exc_info:
+        await service.update_quest(
+            user_id=str(gm_user.id),
+            quest_id=fake_quest_id,
+            title="Updated Title",
+        )
+
+    assert exc_info.value.status_code == 404
+    assert str(fake_quest_id) in exc_info.value.detail
+
+
+@pytest.mark.asyncio
+async def test_update_quest_raises_400_if_quest_published(
+    db_session: AsyncSession,
+) -> None:
+    """Test update_quest raises 400 if quest is published."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password="hashed_password",
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create published quest
+    quest = Quest(
+        title="Published Quest",
+        description="Published",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Attempt to update published quest
+    service = QuestService(db_session)
+    with pytest.raises(HTTPException) as exc_info:
+        await service.update_quest(
+            user_id=str(gm_user.id),
+            quest_id=quest.id,
+            title="Updated Title",
+        )
+
+    assert exc_info.value.status_code == 400
+    assert "Cannot edit a published quest" in exc_info.value.detail
+
+
+@pytest.mark.asyncio
+async def test_publish_quest_success(db_session: AsyncSession) -> None:
+    """Test GM can successfully publish a draft quest."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password="hashed_password",
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create draft quest
+    quest = Quest(
+        title="Draft Quest",
+        description="Draft",
+        points=100,
+        difficulty="easy",
+        status="draft",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Publish quest
+    service = QuestService(db_session)
+    published_quest = await service.publish_quest(
+        user_id=str(gm_user.id),
+        quest_id=quest.id,
+    )
+
+    assert published_quest.status == "published"
+
+
+@pytest.mark.asyncio
+async def test_publish_quest_raises_403_if_not_gm(db_session: AsyncSession) -> None:
+    """Test publish_quest raises 403 if user is not GM."""
+    # Create regular user
+    regular_user = User(
+        email="user@example.com",
+        hashed_password="hashed_password",
+        display_name="Regular User",
+        role="user",
+        points=0,
+    )
+    db_session.add(regular_user)
+    await db_session.flush()
+
+    # Create draft quest
+    quest = Quest(
+        title="Draft Quest",
+        description="Draft",
+        points=100,
+        difficulty="easy",
+        status="draft",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Attempt to publish as regular user
+    service = QuestService(db_session)
+    with pytest.raises(HTTPException) as exc_info:
+        await service.publish_quest(
+            user_id=str(regular_user.id),
+            quest_id=quest.id,
+        )
+
+    assert exc_info.value.status_code == 403
+    assert "Only GM users" in exc_info.value.detail
+
+
+@pytest.mark.asyncio
+async def test_publish_quest_raises_400_if_already_published(
+    db_session: AsyncSession,
+) -> None:
+    """Test publish_quest raises 400 if quest is already published."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password="hashed_password",
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create already published quest
+    quest = Quest(
+        title="Published Quest",
+        description="Published",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Attempt to publish again
+    service = QuestService(db_session)
+    with pytest.raises(HTTPException) as exc_info:
+        await service.publish_quest(
+            user_id=str(gm_user.id),
+            quest_id=quest.id,
+        )
+
+    assert exc_info.value.status_code == 400
+    assert "Cannot publish a published quest" in exc_info.value.detail
+
+
+@pytest.mark.asyncio
+async def test_archive_quest_success(db_session: AsyncSession) -> None:
+    """Test GM can successfully archive a quest with no active users."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password="hashed_password",
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create published quest
+    quest = Quest(
+        title="Published Quest",
+        description="Published",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Archive quest
+    service = QuestService(db_session)
+    archived_quest = await service.archive_quest(
+        user_id=str(gm_user.id),
+        quest_id=quest.id,
+    )
+
+    assert archived_quest.status == "archived"
+
+
+@pytest.mark.asyncio
+async def test_archive_quest_raises_400_with_active_users(
+    db_session: AsyncSession,
+) -> None:
+    """Test archive_quest raises 400 if quest has active UserQuests."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password="hashed_password",
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create regular user
+    regular_user = User(
+        email="user@example.com",
+        hashed_password="hashed_password",
+        display_name="Regular User",
+        role="user",
+        points=0,
+    )
+    db_session.add(regular_user)
+    await db_session.flush()
+
+    # Create published quest
+    quest = Quest(
+        title="Published Quest",
+        description="Published",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=regular_user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Attempt to archive quest with active user
+    service = QuestService(db_session)
+    with pytest.raises(HTTPException) as exc_info:
+        await service.archive_quest(
+            user_id=str(gm_user.id),
+            quest_id=quest.id,
+        )
+
+    assert exc_info.value.status_code == 400
+    assert "Cannot archive quest with" in exc_info.value.detail
+    assert "active user" in exc_info.value.detail
+
+
+@pytest.mark.asyncio
+async def test_archive_quest_success_with_completed_users(
+    db_session: AsyncSession,
+) -> None:
+    """Test archive_quest succeeds if all UserQuests are completed (not active)."""
+    # Create GM user
+    gm_user = User(
+        email="gm@example.com",
+        hashed_password="hashed_password",
+        display_name="GM User",
+        role="gm",
+        points=0,
+    )
+    db_session.add(gm_user)
+    await db_session.flush()
+
+    # Create regular user
+    regular_user = User(
+        email="user@example.com",
+        hashed_password="hashed_password",
+        display_name="Regular User",
+        role="user",
+        points=0,
+    )
+    db_session.add(regular_user)
+    await db_session.flush()
+
+    # Create published quest
+    quest = Quest(
+        title="Published Quest",
+        description="Published",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # User completed quest
+    user_quest = UserQuest(
+        user_id=regular_user.id,
+        quest_id=quest.id,
+        status="completed",
+        accepted_at=datetime.now(UTC) - timedelta(days=7),
+        completed_at=datetime.now(UTC),
+        deadline=datetime.now(UTC),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Archive quest (should succeed since no active users)
+    service = QuestService(db_session)
+    archived_quest = await service.archive_quest(
+        user_id=str(gm_user.id),
+        quest_id=quest.id,
+    )
+
+    assert archived_quest.status == "archived"
