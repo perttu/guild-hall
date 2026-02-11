@@ -7,7 +7,14 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Achievement, Notification, Quest, User, UserAchievement
+from app.db.models import (
+    Achievement,
+    Notification,
+    Quest,
+    SkillTier,
+    User,
+    UserAchievement,
+)
 from app.services.achievement import AchievementService
 
 
@@ -60,6 +67,9 @@ class GamificationService:
         # Commit the transaction
         await self.db.commit()
         await self.db.refresh(user)
+
+        # Update user tier after points change (checks for tier advancement)
+        await self.update_user_tier(user_id)
 
         # TODO: Optionally log to point_history table when it exists
         # This would provide an audit trail of all point transactions
@@ -135,9 +145,13 @@ class GamificationService:
             "streak_updated",
         }
         if trigger_event not in valid_triggers:
+            detail_msg = (
+                f"Invalid trigger event: {trigger_event}. "
+                f"Must be one of {valid_triggers}"
+            )
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid trigger event: {trigger_event}. Must be one of {valid_triggers}",
+                detail=detail_msg,
             )
 
         # Verify user exists
@@ -199,7 +213,7 @@ class GamificationService:
                     user_id, achievement
                 )
             except HTTPException:
-                # If criteria check fails (e.g., malformed criteria), skip this achievement
+                # If criteria check fails (malformed criteria), skip
                 continue
 
             if meets_criteria:
@@ -212,10 +226,14 @@ class GamificationService:
                 self.db.add(user_achievement)
 
                 # Create notification
+                achievement_desc = achievement.description or ""
+                message = (
+                    f"Achievement unlocked: {achievement.name}! {achievement_desc}"
+                )
                 notification = Notification(
                     user_id=user_id,
                     type="achievement_unlocked",
-                    message=f"Achievement unlocked: {achievement.name}! {achievement.description or ''}",
+                    message=message,
                     reference_id=achievement.id,
                 )
                 self.db.add(notification)
@@ -227,3 +245,97 @@ class GamificationService:
             await self.db.commit()
 
         return newly_unlocked
+
+    async def calculate_user_tier(self, points: int) -> SkillTier | None:
+        """
+        Calculate the appropriate skill tier for a given points value.
+
+        Finds the highest tier that the user qualifies for based on their points.
+        Uses descending order by min_points to find the first qualifying tier.
+
+        Args:
+            points: Total points earned by user
+
+        Returns:
+            SkillTier object that user qualifies for, or None if no tiers exist
+        """
+        # Query all tiers ordered by min_points descending
+        # This ensures we get the highest tier the user qualifies for
+        tiers_query = select(SkillTier).order_by(SkillTier.min_points.desc())
+        tiers_result = await self.db.execute(tiers_query)
+        all_tiers = tiers_result.scalars().all()
+
+        # Find the first tier where user's points >= min_points
+        for tier in all_tiers:
+            if points >= tier.min_points:
+                return tier
+
+        # If no tiers exist, return None
+        return None
+
+    async def update_user_tier(self, user_id: UUID) -> tuple[bool, SkillTier | None]:
+        """
+        Update user's tier based on their current points.
+
+        This method calculates the appropriate tier for the user's current points,
+        checks if the tier has changed, updates the user's tier_id if needed,
+        and creates a notification if the user advanced to a new tier.
+
+        Args:
+            user_id: User UUID
+
+        Returns:
+            Tuple of (tier_changed: bool, new_tier: SkillTier | None)
+            - tier_changed: True if user advanced to a new tier
+            - new_tier: The new tier object, or None if no tier change
+
+        Raises:
+            HTTPException: 404 if user not found
+        """
+        # Lock the user row to prevent race conditions
+        user_query = select(User).where(User.id == user_id).with_for_update()
+        user_result = await self.db.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"User with id {user_id} not found",
+            )
+
+        # Get old tier_id before update
+        old_tier_id = user.tier_id
+
+        # Calculate new tier based on current points
+        new_tier = await self.calculate_user_tier(user.points)
+
+        # If no tiers exist in database, return early
+        if new_tier is None:
+            return (False, None)
+
+        # Check if tier changed
+        tier_changed = old_tier_id != new_tier.id
+
+        # Update user's tier_id
+        user.tier_id = new_tier.id
+
+        # If tier changed (advancement), create notification
+        if tier_changed and old_tier_id is not None:
+            # User advanced to new tier (not just initial tier assignment)
+            message = (
+                f"Congratulations! You've advanced to {new_tier.name} tier! "
+                f"{new_tier.description}"
+            )
+            notification = Notification(
+                user_id=user_id,
+                type="tier_updated",
+                message=message,
+                reference_id=new_tier.id,
+            )
+            self.db.add(notification)
+
+        # Commit changes
+        await self.db.commit()
+        await self.db.refresh(user)
+
+        return (tier_changed, new_tier if tier_changed else None)

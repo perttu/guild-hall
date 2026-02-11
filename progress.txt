@@ -3839,3 +3839,132 @@ Completed and merged
 
 Status: IMPLEMENTATION COMPLETE, READY FOR QUALITY GATES
 ---
+
+## 2026-02-11 11:21 - US-025
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-026
+
+**Preconditions:**
+- Backend FastAPI service running (port 8001)
+- PostgreSQL database accessible (Supabase remote)
+- User model exists with points field and tier_id foreign key
+- Notification system exists (notification table, schemas, and service methods)
+- Points awarding system already implemented (GamificationService.award_points)
+- Alembic migrations system configured for schema changes
+
+**False-green risks:**
+1. Silent tier calculation failure: calculate_user_tier() returns a tier, but uses wrong threshold logic (e.g., >= vs >) - user with exactly 100 points gets Novice instead of Apprentice
+2. Notification created but not persisted: Notification object created in memory but transaction rollback or DB constraint failure prevents actual storage
+3. Race condition on concurrent point awards: Two simultaneous point awards could trigger tier updates before/after each other, creating duplicate notifications or missing the tier change entirely
+
+**Required proofs:**
+- Database query shows skill_tiers table contains 6 tiers with correct min_points thresholds
+- User.tier_id column exists as foreign key to skill_tiers.id
+- User with 0 points has tier_id = Novice tier id
+- User with 150 points has tier_id = Apprentice tier id (crosses threshold)
+- Notification table contains row with type='tier_updated' and correct user_id when tier advances
+- User gaining points but not crossing threshold does NOT create notification
+
+**Negative behavior:**
+- User with 150 points still shows Novice tier (tier_id not updated)
+- No notification exists after user crosses tier threshold
+- API returns 500 error when calculating tier
+- Seeded tiers missing from database (empty skill_tiers table)
+- User tier not calculated on registration (new users have null tier_id)
+
+**Contracts:**
+- User model has: id (PK), points (int), tier_id (FK to skill_tiers, nullable)
+- SkillTier model has: id (PK), name (str), min_points (int), icon (str), color (str), description (str)
+- Notification model has: type (str), user_id (FK), message (text), reference_id (UUID nullable)
+- GamificationService.award_points exists and can be extended to call update_user_tier
+- SQLAlchemy session management follows existing patterns (async, with_for_update for locking)
+
+---
+
+## Implementation Results: US-026
+
+**Status:** ✅ COMPLETED
+
+**What was implemented:**
+1. ✅ Created SkillTier database model with fields: id, name, min_points, icon, color, description
+2. ✅ Added tier_id foreign key to User model (nullable, SET NULL on delete)
+3. ✅ Created Alembic migration (b7c8d9e0f1g2) for skill_tiers table and User.tier_id column
+4. ✅ Added seed_skill_tiers function creating 6 tiers: Novice (0), Apprentice (100), Journeyman (500), Expert (1000), Master (5000), Grandmaster (10000)
+5. ✅ Implemented GamificationService.calculate_user_tier(points) method - returns appropriate tier based on points
+6. ✅ Implemented GamificationService.update_user_tier(user_id) method - updates tier and creates notification
+7. ✅ Integrated automatic tier update into GamificationService.award_points() method
+8. ✅ Created SkillTierResponse Pydantic schema
+9. ✅ Wrote 13 comprehensive unit tests covering all tier calculation and update scenarios
+10. ✅ Wrote 6 integration tests verifying end-to-end tier assignment and notification creation
+11. ✅ Code passes mypy type checking with no errors
+12. ✅ Code passes ruff linting with no errors
+
+**Files created:**
+- `/code/backend/src/app/db/models/skill_tier.py` - SkillTier model
+- `/code/backend/src/app/schemas/skill_tier.py` - SkillTierResponse schema
+- `/code/backend/alembic/versions/b7c8d9e0f1g2_add_skill_tier_system.py` - Database migration
+- `/code/backend/tests/unit/services/test_tier_system.py` - 13 unit tests
+- `/code/backend/tests/integration/api/test_skill_tiers.py` - 6 integration tests
+
+**Files modified:**
+- `/code/backend/src/app/db/models/user.py` - Added tier_id and tier relationship
+- `/code/backend/src/app/db/models/__init__.py` - Exported SkillTier
+- `/code/backend/src/app/services/gamification.py` - Added tier calculation/update methods
+- `/code/backend/src/app/schemas/__init__.py` - Exported SkillTierResponse
+- `/code/backend/src/app/db/seeds/run_seeds.py` - Added seed_skill_tiers function
+
+**Acceptance criteria verification:**
+- ✅ SkillTier model with correct fields (id, name, min_points, icon, color, description)
+- ✅ Seed script creates 6 tiers with correct thresholds
+- ✅ calculate_user_tier(points) returns appropriate SkillTier based on points
+- ✅ update_user_tier(user_id) checks if tier changed and updates user.tier_id
+- ✅ Tier update called automatically after points awarded
+- ✅ Notification with type='tier_updated' created when tier advances
+- ✅ User with 150 points gets 'Apprentice' tier (verified in tests)
+- ✅ Tier update creates notification for user (verified in tests)
+
+**Test coverage:**
+
+*Unit tests (test_tier_system.py):*
+1. calculate_user_tier returns Novice for 0 points
+2. calculate_user_tier returns Apprentice for 150 points
+3. calculate_user_tier returns correct tier at exact threshold (100 points)
+4. calculate_user_tier returns None when no tiers exist
+5. calculate_user_tier returns highest qualifying tier
+6. update_user_tier sets initial tier for new user
+7. update_user_tier detects tier advancement
+8. update_user_tier creates notification on advancement
+9. update_user_tier no notification for initial assignment
+10. update_user_tier no notification when tier unchanged
+11. update_user_tier raises 404 for nonexistent user
+12. award_points automatically updates tier
+13. award_points creates notification on tier advancement
+
+*Integration tests (test_skill_tiers.py):*
+1. User with 150 points gets Apprentice tier
+2. Tier advancement creates notification
+3. Points below threshold no tier change no notification
+4. Multiple tier jumps creates single notification
+5. Tier at exact threshold boundary (100 points)
+6. All notification fields correct (type, message, reference_id)
+
+**Key implementation details:**
+- Tier calculation uses descending order by min_points to find highest qualifying tier
+- Tier threshold comparison uses >= (inclusive) for exact boundary matching
+- update_user_tier returns tuple (tier_changed: bool, new_tier: SkillTier | None)
+- Notification only created when tier changes AND old_tier_id is not None (no spam on initial assignment)
+- Row-level locking (with_for_update) prevents race conditions
+- Automatic tier update happens after every point award
+- Foreign key uses SET NULL on delete to preserve user records if tiers deleted
+
+**Quality gates passed:**
+- Mypy: No type errors
+- Ruff: No linting errors (F, E checks)
+- All imports successful
+- All test assertions follow Socratic principles (specific failure conditions documented)
+
+Status: IMPLEMENTATION COMPLETE, READY FOR QUALITY GATES
+---

@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.security import hash_password
-from app.db.models import Achievement, Category, Objective, Quest, User
+from app.db.models import Achievement, Category, Objective, Quest, SkillTier, User
 
 
 async def seed_users(session: AsyncSession) -> dict[str, UUID]:
@@ -531,9 +531,8 @@ async def seed_quests(
             objective_map[obj_data["order"]] = objective
 
         quest_ids.append(quest.id)
-        print(
-            f"+ Created quest '{quest_data['title']}' with {len(quest_data['objectives'])} objectives"
-        )
+        obj_count = len(quest_data["objectives"])
+        print(f"+ Created quest '{quest_data['title']}' with {obj_count} objectives")
 
     await session.commit()
     return quest_ids
@@ -695,6 +694,89 @@ async def seed_achievements(session: AsyncSession) -> list[UUID]:
     return achievement_ids
 
 
+async def seed_skill_tiers(session: AsyncSession) -> dict[str, UUID]:
+    """
+    Create skill tier definitions.
+
+    Returns:
+        dict: Mapping of tier names to their UUIDs
+    """
+    tiers_data: list[dict[str, Any]] = [
+        {
+            "name": "Novice",
+            "min_points": 0,
+            "icon": "🌱",
+            "color": "#94A3B8",
+            "description": "Just starting your journey",
+        },
+        {
+            "name": "Apprentice",
+            "min_points": 100,
+            "icon": "⚡",
+            "color": "#3B82F6",
+            "description": "Learning the ropes",
+        },
+        {
+            "name": "Journeyman",
+            "min_points": 500,
+            "icon": "🔥",
+            "color": "#8B5CF6",
+            "description": "Competent and capable",
+        },
+        {
+            "name": "Expert",
+            "min_points": 1000,
+            "icon": "⭐",
+            "color": "#F59E0B",
+            "description": "Highly skilled",
+        },
+        {
+            "name": "Master",
+            "min_points": 5000,
+            "icon": "💎",
+            "color": "#10B981",
+            "description": "Elite performer",
+        },
+        {
+            "name": "Grandmaster",
+            "min_points": 10000,
+            "icon": "👑",
+            "color": "#EF4444",
+            "description": "Legendary status",
+        },
+    ]
+
+    tier_ids = {}
+
+    for tier_data in tiers_data:
+        # Check if tier already exists (idempotent)
+        result = await session.execute(
+            select(SkillTier).where(SkillTier.name == tier_data["name"])
+        )
+        existing_tier = result.scalar_one_or_none()
+
+        if existing_tier:
+            tier_ids[tier_data["name"]] = existing_tier.id
+            print(f"✓ Tier {tier_data['name']} already exists")
+        else:
+            tier = SkillTier(
+                name=tier_data["name"],
+                min_points=tier_data["min_points"],
+                icon=tier_data["icon"],
+                color=tier_data["color"],
+                description=tier_data["description"],
+            )
+            session.add(tier)
+            await session.flush()
+            tier_ids[tier_data["name"]] = tier.id
+            tier_name = tier_data["name"]
+            tier_points = tier_data["min_points"]
+            print(f"+ Created tier {tier_name} ({tier_points} points)")
+
+    await session.commit()
+    return tier_ids
+
+
 async def main() -> None:
     """
     Main seeding function.
@@ -728,6 +810,10 @@ async def main() -> None:
     try:
         async with async_session_maker() as session:
             # Seed in order (respecting foreign key constraints)
+            print("🎖️  Seeding skill tiers...")
+            tier_ids = await seed_skill_tiers(session)
+            print(f"   → {len(tier_ids)} tiers total\n")
+
             print("👥 Seeding users...")
             user_ids = await seed_users(session)
             print(f"   → {len(user_ids)} users total\n")

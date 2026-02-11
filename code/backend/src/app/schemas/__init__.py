@@ -14,6 +14,7 @@ from app.schemas.quest import (
     QuestListResponse,
     QuestResponse,
 )
+from app.schemas.skill_tier import SkillTierResponse
 
 __all__ = [
     "AuthLogin",
@@ -26,4 +27,5 @@ __all__ = [
     "QuestResponse",
     "LeaderboardEntryResponse",
     "LeaderboardResponse",
+    "SkillTierResponse",
 ]

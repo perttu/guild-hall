@@ -1,14 +1,17 @@
 """User model."""
 
 from typing import TYPE_CHECKING
+from uuid import UUID
 
-from sqlalchemy import Index, Integer, String
+from sqlalchemy import ForeignKey, Index, Integer, String
+from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDMixin
 
 if TYPE_CHECKING:
     from app.db.models.notification import Notification
+    from app.db.models.skill_tier import SkillTier
     from app.db.models.user_achievement import UserAchievement
     from app.db.models.user_objective import UserObjective
 
@@ -33,8 +36,14 @@ class User(Base, UUIDMixin, TimestampMixin):
     points: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False
     )
+    tier_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("skill_tiers.id", ondelete="SET NULL"),
+        nullable=True,
+    )
 
     # Relationships
+    tier: Mapped["SkillTier | None"] = relationship("SkillTier", back_populates="users")
     user_objectives: Mapped[list["UserObjective"]] = relationship(
         "UserObjective", back_populates="user", cascade="all, delete-orphan"
     )
