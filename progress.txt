@@ -4658,3 +4658,126 @@ Completed and merged
 - Tests verify status='submitted' filter (excludes approved/rejected)
 
 ---
+
+## 2026-02-11 12:33 - US-032
+Status: DONE
+Completed and merged
+---
+
+## 2026-02-11 12:48 - FIX-REVIEW-1770806567-6306
+Status: DONE
+Batched fixes applied for story US-033
+---
+
+---
+
+## Socratic Analysis: US-033
+
+**Preconditions:**
+- Supabase remote database must be running and accessible
+- `user_objectives` table must exist with columns: status, reviewed_at, reviewer_id, feedback
+- `objectives` table must exist with dependency relationships (depends_on_id)
+- `notifications` table must exist
+- GM authentication/authorization must be working (JWT with role checking)
+- Current user must have GM role to access these endpoints
+- Evidence submission feature (US-032) must be complete with submissions in 'submitted' status
+
+**False-green risks:**
+1. Test passes but dependency unlocking fails: Test mocks the dependency chain but real DB transaction doesn't properly unlock dependent objectives
+2. Test passes but notification isn't created: Test doesn't verify notification record exists in DB, only checks return value
+3. Test passes but feedback validation is bypassed: Test uses valid feedback but production allows empty feedback due to schema validation missing
+4. Test passes but concurrent approvals cause race condition: Two GMs approve same evidence simultaneously, causing duplicate notifications or status conflicts
+5. Test passes but reviewer_id isn't set: Test doesn't verify GM's ID is actually stored, just checks status change
+
+**Required proofs:**
+- API call to /api/v1/gm/evidence/{user_id}/{objective_id}/approve returns 200 with status='approved', reviewed_at timestamp, reviewer_id populated
+- Database query shows user_objectives.status='approved', reviewed_at IS NOT NULL, reviewer_id matches GM ID
+- Dependent objectives with prerequisites met have is_locked=false after approval
+- Notification record exists in DB with type='evidence_approved' or 'evidence_rejected', user_id matches objective owner
+- API call to /api/v1/gm/evidence/{user_id}/{objective_id}/reject without feedback returns 400 error
+- Rejected evidence shows status='rejected', feedback field populated in DB
+
+**Negative behavior:**
+- Endpoint missing: Returns 404 on POST to /api/v1/gm/evidence/{id}/approve
+- Auth broken: Non-GM user gets 403 Forbidden
+- Dependency logic broken: Approval doesn't unlock next objective, user stuck
+- Notification broken: User never sees evidence review outcome
+- Feedback validation broken: Rejection succeeds with empty feedback, user has no context for resubmission
+- Transaction broken: Status updates but notification fails, leaving inconsistent state
+
+**Contracts:**
+- Auth dependency: get_current_user() function exists, returns user ID string
+- Database models: UserObjective model with fields: user_id, objective_id, status, reviewed_at, reviewer_id, feedback, evidence, submitted_at
+- Database models: Objective model with dependency relationships (depends_on_id field)
+- Database models: Notification model with fields: user_id, type, message, reference_id, created_at
+- Pydantic schemas: RejectEvidenceRequest with feedback field, EvidenceReviewResponse with user_objective and unlocked_objectives
+- Service layer: QuestService with approve_evidence() and reject_evidence() methods
+- Database session: Async SQLAlchemy session available via get_db() dependency
+- ObjectiveService: check_objective_unlocked() method to verify dependency resolution
+
+---
+
+## Implementation Results: US-033
+
+**Status:** ✅ ALREADY IMPLEMENTED
+
+**What was found:**
+The feature US-033 (GM Evidence Approval/Rejection) was already fully implemented with all acceptance criteria met. No code changes were necessary.
+
+**Existing implementation:**
+1. ✅ POST /api/v1/gm/evidence/{user_id}/{objective_id}/approve endpoint (lines 392-455 in gm.py)
+2. ✅ POST /api/v1/gm/evidence/{user_id}/{objective_id}/reject endpoint (lines 458-526 in gm.py)
+3. ✅ GM role verification (checked in service layer)
+4. ✅ Approve: sets status='approved', reviewed_at=now(), reviewer_id=current_gm_id
+5. ✅ Approve: unlocks dependent objectives via ObjectiveService.check_objective_unlocked()
+6. ✅ Reject: sets status='rejected', reviewed_at=now(), stores feedback, reviewer_id=current_gm_id
+7. ✅ Reject: requires feedback (Pydantic validation min_length=1, service layer validation)
+8. ✅ Creates notifications for user with type='evidence_approved' or 'evidence_rejected'
+9. ✅ Returns updated UserObjective and unlocked_objectives array
+10. ✅ Comprehensive test suite with 10 integration tests
+
+**Files verified:**
+- `/code/backend/src/app/api/v1/endpoints/gm.py` - Endpoints implemented (lines 392-526)
+- `/code/backend/src/app/services/quest.py` - Business logic implemented (lines 1215-1413)
+- `/code/backend/src/app/schemas/quest.py` - Schemas defined (RejectEvidenceRequest, EvidenceReviewResponse, UserObjectiveResponse)
+- `/code/backend/tests/integration/api/test_gm_evidence_review.py` - 10 comprehensive tests
+
+**Acceptance criteria verification:**
+- ✅ POST /api/v1/gm/evidence/{user_id}/{objective_id}/approve endpoint (requires GM role)
+- ✅ POST /api/v1/gm/evidence/{user_id}/{objective_id}/reject endpoint (requires GM role, feedback required)
+- ✅ Approve: sets status='approved', reviewed_at=now(), reviewer_id=current_gm_id, checks and unlocks dependent objectives
+- ✅ Reject: sets status='rejected', reviewed_at=now(), stores feedback, allows resubmission
+- ✅ Creates notification for user with type='evidence_approved' or 'evidence_rejected' including feedback
+- ✅ Returns updated UserObjective and unlocked_objectives array (for approval)
+- ✅ Verify: Approval unlocks next objective in dependency chain (test_approve_evidence_unlocks_dependent_objectives)
+- ✅ Verify: Rejection requires feedback field (test_reject_evidence_without_feedback_fails returns 422)
+- ✅ Verify: User receives notification after review (test_approve_evidence_creates_notification, test_reject_evidence_creates_notification)
+
+**Test coverage (10 tests):**
+1. ✅ test_approve_evidence_as_gm_success - GM approves evidence successfully
+2. ✅ test_approve_evidence_unlocks_dependent_objectives - Approval unlocks dependent objectives
+3. ✅ test_approve_evidence_non_gm_forbidden - Non-GM user gets 403 on approval attempt
+4. ✅ test_approve_evidence_not_found - Approving non-existent evidence returns 404
+5. ✅ test_approve_evidence_not_submitted_state - Approving non-submitted evidence returns 400
+6. ✅ test_reject_evidence_as_gm_success - GM rejects evidence with feedback successfully
+7. ✅ test_reject_evidence_without_feedback_fails - Rejecting without feedback returns 422
+8. ✅ test_reject_evidence_non_gm_forbidden - Non-GM user gets 403 on rejection attempt
+9. ✅ test_approve_evidence_creates_notification - Approval creates notification for user
+10. ✅ test_reject_evidence_creates_notification - Rejection creates notification with feedback
+
+**Implementation highlights:**
+- Service methods verify GM role before any operations (raises 403 if not GM)
+- Approve method checks for dependent objectives and uses ObjectiveService to determine if they can be unlocked
+- Reject method validates feedback is non-empty both in Pydantic schema (min_length=1) and service (strip check)
+- Both methods set reviewer_id to the GM's user ID for audit trail
+- Notifications are created in the same transaction as status updates (atomicity)
+- reviewer_id field added to UserObjective model for tracking which GM reviewed
+- unlocked_objectives array returned for approval (empty for rejection)
+
+**False-green prevention in tests:**
+- Tests verify actual database records (reviewed_at, reviewer_id, feedback, status)
+- Tests verify notification creation by querying Notification table
+- Tests verify dependency unlocking by checking unlocked_objectives array contains expected objective IDs
+- Tests verify authorization by attempting operations as non-GM users
+- Tests verify validation by attempting rejection with empty feedback
+

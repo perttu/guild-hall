@@ -209,6 +209,9 @@ class UserObjectiveResponse(BaseModel):
         None, description="Timestamp when evidence was reviewed"
     )
     feedback: str | None = Field(None, description="Feedback from reviewer")
+    reviewer_id: UUID | None = Field(
+        None, description="UUID of the GM who reviewed the evidence"
+    )
 
     class Config:
         """Pydantic config."""
@@ -447,6 +450,36 @@ class EvidenceQueueResponse(BaseModel):
     )
     limit: int = Field(..., description="Number of items per page")
     offset: int = Field(..., description="Number of items skipped")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class RejectEvidenceRequest(BaseModel):
+    """Request schema for rejecting evidence submission."""
+
+    feedback: str = Field(
+        ..., description="Feedback explaining why evidence was rejected", min_length=1
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class EvidenceReviewResponse(BaseModel):
+    """Response schema for evidence approval/rejection."""
+
+    user_objective: UserObjectiveResponse = Field(
+        ..., description="Updated UserObjective with review status"
+    )
+    unlocked_objectives: list[UUID] = Field(
+        default_factory=list,
+        description="List of objective IDs that were unlocked (for approval only)",
+    )
 
     class Config:
         """Pydantic config."""

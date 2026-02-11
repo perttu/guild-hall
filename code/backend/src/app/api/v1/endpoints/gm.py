@@ -9,10 +9,13 @@ from app.core.dependencies import get_current_user, get_db
 from app.schemas.quest import (
     EvidenceQueueItemResponse,
     EvidenceQueueResponse,
+    EvidenceReviewResponse,
     QuestCreateRequest,
     QuestCreateResponse,
     QuestDetailResponse,
     QuestUpdateRequest,
+    RejectEvidenceRequest,
+    UserObjectiveResponse,
 )
 from app.services.quest import QuestService
 
@@ -114,7 +117,9 @@ async def create_quest(
         403: {"description": "User is not a GM"},
         404: {"description": "Quest not found"},
         422: {
-            "description": "Validation error (invalid request body or category not found)"
+            "description": (
+                "Validation error (invalid request body or category not found)"
+            )
         },
     },
 )
@@ -217,7 +222,8 @@ async def publish_quest(
     Business Rules:
     - Quest must exist (returns 404 if not)
     - Quest must have status='draft' (returns 400 if not)
-    - Sets status='published', making quest visible to users via GET /api/v1/quests
+    - Sets status='published', making quest visible to users via
+      GET /api/v1/quests
 
     Returns:
     - Updated quest with status='published'
@@ -278,7 +284,8 @@ async def archive_quest(
 
     Business Rules:
     - Quest must exist (returns 404 if not)
-    - Cannot archive quest with active UserQuests (status='accepted') - returns 400
+    - Cannot archive quest with active UserQuests
+      (status='accepted') - returns 400
     - Sets status='archived'
 
     Returns:
@@ -353,7 +360,8 @@ async def get_evidence_queue(
     - offset: Number of items to skip (default 0)
 
     Returns:
-    - Paginated list of evidence submissions with user, quest, and objective context
+    - Paginated list of evidence submissions with user, quest,
+      and objective context
     - Total count of items matching filters
 
     Raises:
@@ -378,4 +386,141 @@ async def get_evidence_queue(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.post(
+    "/evidence/{user_id}/{objective_id}/approve",
+    response_model=EvidenceReviewResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Approve submitted evidence (GM only)",
+    responses={
+        200: {
+            "description": (
+                "Evidence approved successfully, dependent objectives unlocked"
+            )
+        },
+        400: {"description": "Evidence not in submitted state"},
+        403: {"description": "User is not a GM"},
+        404: {"description": "Evidence submission not found"},
+    },
+)
+async def approve_evidence(
+    user_id: UUID,
+    objective_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user_id: str = Depends(get_current_user),
+) -> EvidenceReviewResponse:
+    """
+    Approve submitted evidence and unlock dependent objectives (GM users only).
+
+    Authorization:
+    - Requires authentication (JWT token)
+    - User must have role='gm' (returns 403 if not)
+
+    Business Rules:
+    - UserObjective must exist with composite key (user_id, objective_id)
+    - UserObjective must have status='submitted' (returns 400 if not)
+    - Sets status='approved', reviewed_at=now()
+    - Creates notification for user with type='evidence_approved'
+    - Checks and unlocks dependent objectives in dependency chain
+    - Returns list of unlocked objective IDs
+
+    Path Parameters:
+    - user_id: User UUID who submitted the evidence
+    - objective_id: Objective UUID for the evidence
+
+    Returns:
+    - Updated UserObjective with status='approved', reviewed_at set
+    - List of unlocked_objectives (objective IDs that are now accessible)
+
+    Raises:
+    - 403 Forbidden: User is not a GM
+    - 404 Not Found: Evidence submission not found
+    - 400 Bad Request: Evidence not in submitted state
+    """
+    service = QuestService(db)
+
+    # Approve evidence and get unlocked objectives
+    user_objective, unlocked_objective_ids = await service.approve_evidence(
+        user_id=current_user_id,
+        user_obj_user_id=user_id,
+        objective_id=objective_id,
+    )
+
+    # Build response
+    return EvidenceReviewResponse(
+        user_objective=UserObjectiveResponse.model_validate(user_objective),
+        unlocked_objectives=unlocked_objective_ids,
+    )
+
+
+@router.post(
+    "/evidence/{user_id}/{objective_id}/reject",
+    response_model=EvidenceReviewResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Reject submitted evidence with feedback (GM only)",
+    responses={
+        200: {"description": ("Evidence rejected successfully with feedback stored")},
+        400: {"description": ("Evidence not in submitted state or feedback missing")},
+        403: {"description": "User is not a GM"},
+        404: {"description": "Evidence submission not found"},
+    },
+)
+async def reject_evidence(
+    user_id: UUID,
+    objective_id: UUID,
+    reject_data: RejectEvidenceRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user_id: str = Depends(get_current_user),
+) -> EvidenceReviewResponse:
+    """
+    Reject submitted evidence with feedback (GM users only).
+
+    Authorization:
+    - Requires authentication (JWT token)
+    - User must have role='gm' (returns 403 if not)
+
+    Business Rules:
+    - UserObjective must exist with composite key (user_id, objective_id)
+    - UserObjective must have status='submitted' (returns 400 if not)
+    - Feedback is required (returns 400 if empty)
+    - Sets status='rejected', reviewed_at=now(), stores feedback
+    - Creates notification for user with type='evidence_rejected'
+      including feedback
+    - Allows user to resubmit evidence after rejection
+
+    Path Parameters:
+    - user_id: User UUID who submitted the evidence
+    - objective_id: Objective UUID for the evidence
+
+    Request Body:
+    - feedback: Feedback explaining why evidence was rejected
+      (required, min 1 char)
+
+    Returns:
+    - Updated UserObjective with status='rejected', reviewed_at set,
+      feedback stored
+    - Empty unlocked_objectives array (rejection doesn't unlock anything)
+
+    Raises:
+    - 403 Forbidden: User is not a GM
+    - 404 Not Found: Evidence submission not found
+    - 400 Bad Request: Evidence not in submitted state or
+      feedback missing
+    """
+    service = QuestService(db)
+
+    # Reject evidence with feedback
+    user_objective = await service.reject_evidence(
+        user_id=current_user_id,
+        user_obj_user_id=user_id,
+        objective_id=objective_id,
+        feedback=reject_data.feedback,
+    )
+
+    # Build response
+    return EvidenceReviewResponse(
+        user_objective=UserObjectiveResponse.model_validate(user_objective),
+        unlocked_objectives=[],  # Rejection doesn't unlock objectives
     )

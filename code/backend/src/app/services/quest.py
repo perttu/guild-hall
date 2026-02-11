@@ -1211,3 +1211,203 @@ class QuestService:
             items.append(item)
 
         return items, total
+
+    async def approve_evidence(
+        self, user_id: str, user_obj_user_id: UUID, objective_id: UUID
+    ) -> tuple[UserObjective, list[UUID]]:
+        """
+        Approve submitted evidence (GM only).
+
+        Business Rules:
+        - User must have role='gm' (403 if not)
+        - UserObjective must exist (404 if not)
+        - UserObjective must have status='submitted' (400 if not)
+        - Sets status='approved', reviewed_at=now()
+        - Creates notification for user with type='evidence_approved'
+        - Checks and unlocks dependent objectives
+
+        Args:
+            user_id: GM user ID (UUID string)
+            user_obj_user_id: User ID from UserObjective composite key
+            objective_id: Objective ID from UserObjective composite key
+
+        Returns:
+            Tuple of (updated UserObjective, list of unlocked objective IDs)
+
+        Raises:
+            HTTPException: 403 if user is not GM,
+                          404 if UserObjective not found,
+                          400 if evidence not in submitted state
+        """
+        user_uuid = UUID(user_id)
+
+        # Verify user is GM
+        user_query = select(User).where(User.id == user_uuid)
+        user_result = await self.db.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if user is None or user.role != "gm":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only GM users can approve evidence",
+            )
+
+        # Load UserObjective with objective relationship
+        user_objective_query = (
+            select(UserObjective)
+            .where(
+                UserObjective.user_id == user_obj_user_id,
+                UserObjective.objective_id == objective_id,
+            )
+            .options(selectinload(UserObjective.objective))
+        )
+        user_objective_result = await self.db.execute(user_objective_query)
+        user_objective = user_objective_result.scalar_one_or_none()
+
+        if user_objective is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Evidence submission not found for user {user_obj_user_id} and objective {objective_id}",
+            )
+
+        # Validate status is 'submitted'
+        if user_objective.status != "submitted":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Evidence is not in submitted state (current status: {user_objective.status})",
+            )
+
+        # Update status to approved and set reviewer
+        user_objective.status = "approved"
+        user_objective.reviewed_at = datetime.now(UTC)
+        user_objective.reviewer_id = user_uuid
+
+        # Create notification for user
+        notification = Notification(
+            user_id=user_obj_user_id,
+            type="evidence_approved",
+            message=f"Your evidence for '{user_objective.objective.title}' has been approved!",
+            reference_id=objective_id,
+        )
+        self.db.add(notification)
+
+        # Find dependent objectives to unlock
+        unlocked_objective_ids: list[UUID] = []
+
+        # Query for objectives that depend on the approved objective
+        dependent_objectives_query = select(Objective).where(
+            Objective.depends_on_id == objective_id,
+            Objective.quest_id == user_objective.objective.quest_id,
+        )
+        dependent_objectives_result = await self.db.execute(dependent_objectives_query)
+        dependent_objectives = dependent_objectives_result.scalars().all()
+
+        # Check and unlock dependent objectives using ObjectiveService
+        objective_service = ObjectiveService(self.db)
+        for dependent_obj in dependent_objectives:
+            is_unlocked = await objective_service.check_objective_unlocked(
+                user_obj_user_id, dependent_obj.id
+            )
+            if is_unlocked:
+                unlocked_objective_ids.append(dependent_obj.id)
+
+        # Commit transaction
+        await self.db.commit()
+        await self.db.refresh(user_objective)
+
+        return user_objective, unlocked_objective_ids
+
+    async def reject_evidence(
+        self, user_id: str, user_obj_user_id: UUID, objective_id: UUID, feedback: str
+    ) -> UserObjective:
+        """
+        Reject submitted evidence with feedback (GM only).
+
+        Business Rules:
+        - User must have role='gm' (403 if not)
+        - UserObjective must exist (404 if not)
+        - UserObjective must have status='submitted' (400 if not)
+        - Feedback must be provided (400 if empty)
+        - Sets status='rejected', reviewed_at=now(), stores feedback
+        - Creates notification for user with type='evidence_rejected'
+        - Allows resubmission (user can submit again)
+
+        Args:
+            user_id: GM user ID (UUID string)
+            user_obj_user_id: User ID from UserObjective composite key
+            objective_id: Objective ID from UserObjective composite key
+            feedback: Feedback explaining why evidence was rejected
+
+        Returns:
+            Updated UserObjective with rejection details
+
+        Raises:
+            HTTPException: 403 if user is not GM,
+                          404 if UserObjective not found,
+                          400 if evidence not in submitted state or feedback empty
+        """
+        user_uuid = UUID(user_id)
+
+        # Verify user is GM
+        user_query = select(User).where(User.id == user_uuid)
+        user_result = await self.db.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if user is None or user.role != "gm":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only GM users can reject evidence",
+            )
+
+        # Validate feedback is provided
+        if not feedback or not feedback.strip():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Feedback is required when rejecting evidence",
+            )
+
+        # Load UserObjective with objective relationship
+        user_objective_query = (
+            select(UserObjective)
+            .where(
+                UserObjective.user_id == user_obj_user_id,
+                UserObjective.objective_id == objective_id,
+            )
+            .options(selectinload(UserObjective.objective))
+        )
+        user_objective_result = await self.db.execute(user_objective_query)
+        user_objective = user_objective_result.scalar_one_or_none()
+
+        if user_objective is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Evidence submission not found for user {user_obj_user_id} and objective {objective_id}",
+            )
+
+        # Validate status is 'submitted'
+        if user_objective.status != "submitted":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Evidence is not in submitted state (current status: {user_objective.status})",
+            )
+
+        # Update status to rejected with feedback and set reviewer
+        user_objective.status = "rejected"
+        user_objective.reviewed_at = datetime.now(UTC)
+        user_objective.feedback = feedback
+        user_objective.reviewer_id = user_uuid
+
+        # Create notification for user with feedback
+        notification = Notification(
+            user_id=user_obj_user_id,
+            type="evidence_rejected",
+            message=f"Your evidence for '{user_objective.objective.title}' was rejected. Feedback: {feedback}",
+            reference_id=objective_id,
+        )
+        self.db.add(notification)
+
+        # Commit transaction
+        await self.db.commit()
+        await self.db.refresh(user_objective)
+
+        return user_objective

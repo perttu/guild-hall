@@ -408,7 +408,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-032"
+        "storyId": "US-032",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -416,11 +418,14 @@
       "kind": "story",
       "title": "GM Evidence Approval/Rejection",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-033"
-      }
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770806567-6306"
+      ]
     },
     {
       "id": "US-034",
@@ -686,6 +691,20 @@
         "issue": "Updating a quest’s category returns stale data. `QuestService.update_quest` loads the quest with `selectinload(Quest.category)` and later only updates `quest.category_id` before committing (`code/backend/src/app/services/quest.py:927-959`). The cached `quest.category` relationship is never reassigned or reloaded, and `Session.refresh` only reloads scalar columns, so the endpoint response built from `quest.category` in `update_quest` (`code/backend/src/app/api/v1/endpoints/gm.py:158-188`) still contains the old category object even though the database row now points to the new category. Clients therefore receive incorrect data immediately after updating and cannot tell that the category change succeeded, violating the requirement that the PUT endpoint update quest fields. Reload the quest (e.g., re-query with `selectinload` or `refresh`/`expire` the relationship) or assign the fetched `Category` object back to `quest.category` whenever `category_id` changes so that the API returns the actual updated category."
       },
       "createdAt": "2026-02-11T10:18:22Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770806567-6306",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: The story explicitly requires storing the reviewin...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-033",
+        "issue": "CRITICAL: The story explicitly requires storing the reviewing GM (`reviewer_id`) when evidence is approved/rejected, but the data model and service layer never persist it. `UserObjective` lacks a `reviewer_id` column entirely (`code/backend/src/app/db/models/user_objective.py:33-70`), `UserObjectiveResponse` cannot return it (`code/backend/src/app/schemas/quest.py:195-213`), and both `approve_evidence`/`reject_evidence` only set `status` and `reviewed_at` (`code/backend/src/app/services/quest.py:1215-1411`). As a result, every review permanently loses the reviewer identity, violating the acceptance criteria and preventing any audit trail. Add a `reviewer_id` field (with migrations and schema updates) and populate it with the current GM in both approval and rejection flows."
+      },
+      "createdAt": "2026-02-11T10:42:47Z",
       "attempts": 1
     }
   ],

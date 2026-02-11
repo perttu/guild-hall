@@ -68,6 +68,13 @@ class UserObjective(Base):
     # Feedback from reviewer
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Reviewer (GM who approved/rejected the evidence)
+    reviewer_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
     # Relationships
     user: Mapped["User"] = relationship("User", back_populates="user_objectives")
     objective: Mapped["Objective"] = relationship(
