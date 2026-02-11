@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
@@ -11,15 +11,17 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { OAuthButtons } from './oauth-buttons'
 import { registerSchema, type RegisterFormData } from './auth-form-schema'
-import { createClient } from '@/lib/supabase/client'
 import { validateReturnUrl } from '@/lib/auth/pending-action'
+import apiClient, { setTokens, handleApiError } from '@/services/api-client'
+import { useAuth } from '@/contexts/auth-context'
+import type { AuthTokenResponse } from '@/lib/types/auth'
 
 export function RegisterForm() {
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const router = useRouter()
   const searchParams = useSearchParams()
-  const supabase = createClient()
+  const { refreshAuth } = useAuth()
 
   // Get and validate returnUrl from query params
   const returnUrl = validateReturnUrl(searchParams.get('returnUrl'))
@@ -37,45 +39,29 @@ export function RegisterForm() {
     setError(null)
 
     try {
-      const { error } = await supabase.auth.signUp({
+      const response = await apiClient.post<AuthTokenResponse>('/auth/register', {
         email: data.email,
         password: data.password,
-        options: {
-          data: {
-            full_name: data.displayName,
-          },
-          emailRedirectTo: `${window.location.origin}/auth/confirm?type=signup&returnUrl=${encodeURIComponent(returnUrl)}`,
-        },
+        display_name: data.displayName || null,
       })
 
-      if (error) throw error
+      const { access_token, refresh_token } = response.data
 
-      setSuccess(true)
+      // Store tokens in localStorage
+      setTokens(access_token, refresh_token)
+
+      // Refresh auth context to load user
+      await refreshAuth()
+
+      // Redirect to return URL
+      router.push(returnUrl)
+      router.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
+      const { message } = handleApiError(err)
+      setError(message)
     } finally {
       setIsLoading(false)
     }
-  }
-
-  if (success) {
-    return (
-      <Card className="w-full max-w-md border-0 bg-transparent shadow-none">
-        <CardHeader>
-          <CardTitle className="text-2xl font-bold text-foreground">Check your email</CardTitle>
-          <CardDescription className="text-foreground/80">
-            We&#39;ve sent you a confirmation link. Please check your email to verify your account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Link href={returnUrl !== '/dashboard' ? `/login?returnUrl=${encodeURIComponent(returnUrl)}` : '/login'}>
-            <Button variant="outline" className="w-full">
-              Back to sign in
-            </Button>
-          </Link>
-        </CardContent>
-      </Card>
-    )
   }
 
   return (

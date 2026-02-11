@@ -11,15 +11,17 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { OAuthButtons } from './oauth-buttons'
 import { loginSchema, type LoginFormData } from './auth-form-schema'
-import { createClient } from '@/lib/supabase/client'
 import { validateReturnUrl } from '@/lib/auth/pending-action'
+import apiClient, { setTokens, handleApiError } from '@/services/api-client'
+import { useAuth } from '@/contexts/auth-context'
+import type { AuthTokenResponse } from '@/lib/types/auth'
 
 export function LoginForm() {
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
   const searchParams = useSearchParams()
-  const supabase = createClient()
+  const { refreshAuth } = useAuth()
 
   // Get and validate returnUrl from query params
   const returnUrl = validateReturnUrl(searchParams.get('returnUrl'))
@@ -37,17 +39,25 @@ export function LoginForm() {
     setError(null)
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const response = await apiClient.post<AuthTokenResponse>('/auth/login', {
         email: data.email,
         password: data.password,
       })
 
-      if (error) throw error
+      const { access_token, refresh_token } = response.data
 
+      // Store tokens in localStorage
+      setTokens(access_token, refresh_token)
+
+      // Refresh auth context to load user
+      await refreshAuth()
+
+      // Redirect to return URL
       router.push(returnUrl)
       router.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
+      const { message } = handleApiError(err)
+      setError(message)
     } finally {
       setIsLoading(false)
     }

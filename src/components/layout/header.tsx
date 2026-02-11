@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/contexts/auth-context'
 import { useIsGm } from '@/lib/hooks/use-is-gm'
-import { createClient } from '@/lib/supabase/client'
+import { clearTokens } from '@/services/api-client'
 import { NotificationBell } from '@/components/notifications/notification-bell'
 import { cn } from '@/lib/utils'
 
@@ -28,11 +28,10 @@ const navItems = [
 ]
 
 export function Header() {
-  const { user } = useAuth()
+  const { user, refreshAuth } = useAuth()
   const { data: isGm } = useIsGm()
   const router = useRouter()
   const pathname = usePathname()
-  const supabase = createClient()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const logoUrl = process.env.NEXT_PUBLIC_GUILD_LOGO_URL
@@ -40,9 +39,12 @@ export function Header() {
   const guildLink = process.env.NEXT_PUBLIC_GUILD_LINK
 
   const handleLogout = async () => {
-    await supabase.auth.signOut()
+    // Clear JWT tokens from localStorage
+    clearTokens()
+    // Update auth context state
+    await refreshAuth()
+    // Navigate to login page
     router.push('/login')
-    router.refresh()
   }
 
   const isActive = (href: string) => {

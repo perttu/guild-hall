@@ -534,11 +534,16 @@
       "kind": "story",
       "title": "Replace Supabase Auth with Backend Auth",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
-        "storyId": "US-042"
-      }
+        "storyId": "US-042",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770813557-18565"
+      ]
     },
     {
       "id": "US-043",
@@ -762,6 +767,48 @@
         "issue": "Newly registered users never get a `privacy_settings` row, so the leaderboard service (`code/backend/src/app/services/leaderboard.py:48-121`) performs an inner join on `privacy_settings` and silently excludes every new user until they happen to call the privacy endpoints. This violates AC \"Privacy settings created with defaults on user registration\" and breaks the requirement that leaderboard-visible defaults are true. Create default privacy settings inside the registration transaction (`code/backend/src/app/api/v1/endpoints/auth.py:41-105`) or via a DB trigger so every user has a row immediately."
       },
       "createdAt": "2026-02-11T11:43:55Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770813057-19476",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: src/contexts/auth-context.tsx:38-45 clears the user/session ...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-042",
+        "issue": "src/contexts/auth-context.tsx:38-45 clears the user/session whenever the access token is expired but never attempts to call /auth/refresh, so the app immediately logs the user out once exp is reached even though a refresh token is available. This violates AC ‘Auth context checks JWT expiration and refreshes as needed,’ prevents long‑lived sessions, and blocks protected routes even though the user could be refreshed. The fix is to invoke the backend refresh flow (or reuse the api-client helper) when expiration is detected so that new tokens are obtained instead of forcing a logout."
+      },
+      "createdAt": "2026-02-11T12:30:57Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770813327-19603",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: `src/lib/auth/jwt-utils.ts:22` decodes JWT payload...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-042",
+        "issue": "CRITICAL: `src/lib/auth/jwt-utils.ts:22` decodes JWT payloads with `atob` directly, causing Base64URL tokens to throw and logout immediately—convert Base64URL to standard Base64 (or use `Buffer.from(..., 'base64url')`) before parsing so auth flows work."
+      },
+      "createdAt": "2026-02-11T12:35:27Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770813557-18565",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: `src/components/layout/header.tsx:42-45` and `src/...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-042",
+        "issue": "CRITICAL: `src/components/layout/header.tsx:42-45` and `src/components/layout/gm-header.tsx:51-55` still call `supabase.auth.signOut()` and only navigate to `/login`, but never clear the JWT access/refresh tokens that are now stored in `localStorage`, so a user who clicks “Sign out” remains authenticated (tokens survive refresh and AuthContext immediately logs them back in); replace these calls with the new logout flow (`clearTokens()` + reset auth context state) to actually remove tokens and meet AC “Replace supabase.auth.signOut with localStorage token removal.”"
+      },
+      "createdAt": "2026-02-11T12:39:17Z",
       "attempts": 1
     }
   ],
