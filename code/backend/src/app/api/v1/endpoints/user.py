@@ -8,7 +8,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_current_user, get_db
-from app.db.models import PrivacySettings, User, UserAchievement, UserQuest, UserStreak
+from app.db.models import (
+    EmailPreferences,
+    PrivacySettings,
+    User,
+    UserAchievement,
+    UserQuest,
+    UserStreak,
+)
+from app.schemas.email_preferences import (
+    EmailPreferencesResponse,
+    EmailPreferencesUpdate,
+)
 from app.schemas.privacy import PrivacySettingsResponse, PrivacySettingsUpdate
 from app.schemas.quest import (
     MyQuestResponse,
@@ -628,4 +639,127 @@ async def update_privacy_settings(
         user_id=privacy_settings.user_id,
         profile_public=privacy_settings.profile_public,
         show_on_leaderboard=privacy_settings.show_on_leaderboard,
+    )
+
+
+@router.get(
+    "/email-preferences",
+    response_model=EmailPreferencesResponse,
+    summary="Get user email preferences",
+    responses={
+        200: {"description": "User email notification preferences"},
+        401: {"description": "Unauthorized - authentication required"},
+    },
+)
+async def get_email_preferences(
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> EmailPreferencesResponse:
+    """
+    Get authenticated user's email notification preferences.
+
+    Returns email preferences for controlling notification emails:
+    - weekly_progress_enabled: Whether weekly progress summary emails are sent
+    - per_event_enabled: Whether per-event notification emails are sent
+
+    Authorization:
+    - Requires authentication (JWT token)
+
+    Returns:
+    - Email preferences with current values
+    - If no preferences exist, creates default preferences (both true)
+
+    Raises:
+    - 401 Unauthorized: No authentication token provided
+    """
+    user_uuid = UUID(user_id)
+
+    # Get email preferences
+    email_prefs_query = select(EmailPreferences).where(
+        EmailPreferences.user_id == user_uuid
+    )
+    email_prefs_result = await db.execute(email_prefs_query)
+    email_prefs = email_prefs_result.scalar_one_or_none()
+
+    # If no email preferences exist, create defaults
+    if email_prefs is None:
+        email_prefs = EmailPreferences(
+            user_id=user_uuid,
+            weekly_progress_enabled=True,
+            per_event_enabled=True,
+        )
+        db.add(email_prefs)
+        await db.commit()
+        await db.refresh(email_prefs)
+
+    return EmailPreferencesResponse(
+        user_id=email_prefs.user_id,
+        weekly_progress_enabled=email_prefs.weekly_progress_enabled,
+        per_event_enabled=email_prefs.per_event_enabled,
+    )
+
+
+@router.put(
+    "/email-preferences",
+    response_model=EmailPreferencesResponse,
+    summary="Update user email preferences",
+    responses={
+        200: {"description": "Email preferences updated successfully"},
+        401: {"description": "Unauthorized - authentication required"},
+        422: {"description": "Validation error"},
+    },
+)
+async def update_email_preferences(
+    email_prefs_update: EmailPreferencesUpdate,
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> EmailPreferencesResponse:
+    """
+    Update authenticated user's email notification preferences.
+
+    Updateable fields:
+    - weekly_progress_enabled: Whether weekly progress summary emails are sent
+    - per_event_enabled: Whether per-event notification emails are sent
+
+    Authorization:
+    - Requires authentication (JWT token)
+
+    Returns:
+    - Updated email preferences
+
+    Raises:
+    - 401 Unauthorized: No authentication token provided
+    """
+    user_uuid = UUID(user_id)
+
+    # Get or create email preferences
+    email_prefs_query = select(EmailPreferences).where(
+        EmailPreferences.user_id == user_uuid
+    )
+    email_prefs_result = await db.execute(email_prefs_query)
+    email_prefs = email_prefs_result.scalar_one_or_none()
+
+    if email_prefs is None:
+        # Create new preferences with defaults, then update
+        email_prefs = EmailPreferences(
+            user_id=user_uuid,
+            weekly_progress_enabled=True,
+            per_event_enabled=True,
+        )
+        db.add(email_prefs)
+
+    # Update fields
+    if email_prefs_update.weekly_progress_enabled is not None:
+        email_prefs.weekly_progress_enabled = email_prefs_update.weekly_progress_enabled
+    if email_prefs_update.per_event_enabled is not None:
+        email_prefs.per_event_enabled = email_prefs_update.per_event_enabled
+
+    # Commit changes
+    await db.commit()
+    await db.refresh(email_prefs)
+
+    return EmailPreferencesResponse(
+        user_id=email_prefs.user_id,
+        weekly_progress_enabled=email_prefs.weekly_progress_enabled,
+        per_event_enabled=email_prefs.per_event_enabled,
     )

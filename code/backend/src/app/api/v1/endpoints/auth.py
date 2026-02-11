@@ -14,6 +14,7 @@ from app.core.security import (
     verify_token,
 )
 from app.db.models import User
+from app.db.models.email_preferences import EmailPreferences
 from app.db.models.privacy_settings import PrivacySettings
 from app.schemas.auth import (
     AuthLogin,
@@ -91,6 +92,14 @@ async def register(
             show_on_leaderboard=True,
         )
         db.add(privacy_settings)
+
+        # Create default email preferences for the new user
+        email_preferences = EmailPreferences(
+            user_id=new_user.id,
+            weekly_progress_enabled=True,
+            per_event_enabled=True,
+        )
+        db.add(email_preferences)
 
         # Generate tokens
         access_token = create_access_token(user_id=str(new_user.id))

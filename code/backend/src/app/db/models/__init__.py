@@ -2,6 +2,7 @@
 
 from app.db.models.achievement import Achievement
 from app.db.models.category import Category
+from app.db.models.email_preferences import EmailPreferences
 from app.db.models.notification import Notification
 from app.db.models.objective import Objective
 from app.db.models.privacy_settings import PrivacySettings
@@ -28,4 +29,5 @@ __all__ = [
     "UserRole",
     "UserStreak",
     "PrivacySettings",
+    "EmailPreferences",
 ]

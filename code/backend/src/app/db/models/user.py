@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base, TimestampMixin, UUIDMixin
 
 if TYPE_CHECKING:
+    from app.db.models.email_preferences import EmailPreferences
     from app.db.models.notification import Notification
     from app.db.models.privacy_settings import PrivacySettings
     from app.db.models.skill_tier import SkillTier
@@ -64,6 +65,12 @@ class User(Base, UUIDMixin, TimestampMixin):
     )
     privacy_settings: Mapped["PrivacySettings | None"] = relationship(
         "PrivacySettings",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+    email_preferences: Mapped["EmailPreferences | None"] = relationship(
+        "EmailPreferences",
         back_populates="user",
         cascade="all, delete-orphan",
         uselist=False,

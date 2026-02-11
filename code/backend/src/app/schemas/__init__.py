@@ -7,6 +7,10 @@ from app.schemas.auth import (
     AuthToken,
     UserResponse,
 )
+from app.schemas.email_preferences import (
+    EmailPreferencesResponse,
+    EmailPreferencesUpdate,
+)
 from app.schemas.privacy import PrivacySettingsResponse, PrivacySettingsUpdate
 from app.schemas.quest import (
     CategoryResponse,
@@ -31,4 +35,6 @@ __all__ = [
     "SkillTierResponse",
     "PrivacySettingsResponse",
     "PrivacySettingsUpdate",
+    "EmailPreferencesResponse",
+    "EmailPreferencesUpdate",
 ]
