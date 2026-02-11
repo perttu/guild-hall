@@ -7,6 +7,11 @@ from app.schemas.auth import (
     AuthToken,
     UserResponse,
 )
+from app.schemas.quest import (
+    CategoryResponse,
+    QuestListResponse,
+    QuestResponse,
+)
 
 __all__ = [
     "AuthLogin",
@@ -14,4 +19,7 @@ __all__ = [
     "AuthRegister",
     "AuthToken",
     "UserResponse",
+    "CategoryResponse",
+    "QuestListResponse",
+    "QuestResponse",
 ]

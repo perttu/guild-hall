@@ -1828,3 +1828,205 @@ curl -X POST http://localhost:8001/api/v1/auth/login \
 - ⏳ flake8: Pending automatic check
 
 ---
+
+## 2026-02-11 09:47 - US-011
+Status: VERIFY_FAILED
+Acceptance criteria verification failed
+---
+
+---
+
+## Socratic Analysis: US-012
+
+**Preconditions:** 
+- PostgreSQL database running with quests table populated
+- FastAPI backend server running on port 8001
+- Quest model with fields: id, title, description, points, difficulty, category_id, status, acceptance_deadline, completion_days
+- Category model with relationship to quests
+- Objectives table with quest_id foreign key for counting
+- Database seeded with at least some published quests for testing
+
+**False-green risks:**
+1. Endpoint returns 200 with empty array when database has published quests (filtering too aggressively or wrong status check)
+2. Search parameter case-sensitivity breaks (using = instead of ILIKE, returns results for exact match only)
+3. Objectives_count always returns 0 or null due to incorrect join or missing subquery
+4. Pagination total count includes unpublished quests while items only include published (inconsistent counting)
+5. Category filter silently fails and returns all quests when invalid UUID provided (no validation)
+6. Offset/limit applied before filtering, causing incorrect page sizes
+
+**Required proofs:**
+- GET /api/v1/quests returns 200 with JSON containing {items: [...], total: int, limit: int, offset: int}
+- Response items contain all required fields: id, title, description, points, difficulty, category{id, name}, objectives_count
+- Only quests with status='published' appear in results
+- Search query /api/v1/quests?search=python returns only quests with 'python' in title or description (case-insensitive)
+- Category filter /api/v1/quests?category_id={valid-uuid} returns only quests in that category
+- Pagination: /api/v1/quests?limit=5&offset=5 returns correct page with proper total count
+- Objectives_count field shows accurate count of objectives per quest
+
+**Negative behavior:**
+- If endpoint missing: 404 Not Found on GET /api/v1/quests
+- If no published quests: Returns 200 with {items: [], total: 0, limit: 20, offset: 0}
+- If invalid category_id UUID: Returns 422 validation error
+- If search term has no matches: Returns 200 with empty items array
+- If database down: Returns 500 or 503 error
+- If limit exceeds 100: Should cap at 100 or return 422 validation error
+
+**Contracts:**
+- Quest model: must have status field with 'published' value, title, description fields as strings
+- Category model: must have id, name fields and relationship to quests
+- Objectives model: must have quest_id foreign key
+- SQLAlchemy query API: filter(), ilike(), limit(), offset(), count()
+- Pydantic schema: QuestList response with items, total, limit, offset fields
+- FastAPI: Depends() for DB session, Query() for query parameters with validation
+
+
+---
+
+## 2026-02-11 10:05 - US-012: Quest List Endpoint Implementation
+
+**Status**: COMPLETED - Ready for verification
+
+**Implementation Summary:**
+
+Created endpoint to list published quests with filtering by category, difficulty, and search term. Implemented pagination and return quest summaries with objective counts.
+
+**Files Created:**
+1. `src/app/schemas/quest.py` - Quest response schemas
+   - CategoryResponse: Nested category info for quest responses
+   - QuestResponse: Quest details with objectives_count
+   - QuestListResponse: Paginated list with total, limit, offset
+
+2. `src/app/api/v1/endpoints/quests.py` - Quest listing endpoint
+   - GET /api/v1/quests with filtering, search, and pagination
+   - Query parameters: category_id (UUID), difficulty (easy|medium|hard), search (string), limit (max 100), offset
+   - Returns only published quests
+   - Efficient objectives counting via separate aggregation query
+
+**Files Modified:**
+1. `src/app/api/v1/__init__.py` - Registered quests router
+2. `src/app/schemas/__init__.py` - Exported quest schemas
+
+**Key Implementation Details:**
+
+1. **Filtering Logic:**
+   - Status filter: Always filters for status='published' (base query)
+   - Category filter: WHERE category_id = {uuid}
+   - Difficulty filter: WHERE difficulty = {value} with regex validation ^(easy|medium|hard)$
+   - Search filter: Case-insensitive ILIKE on title OR description
+
+2. **Pagination:**
+   - Total count computed on filtered query (before pagination)
+   - ORDER BY created_at DESC for consistent ordering
+   - Limit: 1-100, default 20
+   - Offset: >=0, default 0
+
+3. **Objectives Count:**
+   - Separate aggregated query to avoid N+1 problem
+   - SELECT quest_id, COUNT(id) FROM objectives WHERE quest_id IN (...)
+   - Returns 0 for quests with no objectives
+
+4. **Category Relationship:**
+   - Uses selectinload() to eagerly load category data
+   - Avoids N+1 queries for category lookup
+
+5. **Type Safety:**
+   - Full mypy type annotations
+   - UUID validation via Pydantic (returns 422 for invalid format)
+   - Difficulty pattern validation via Query regex
+
+**Anti-False-Green Measures:**
+
+1. ✅ Status filter always applied: WHERE status = 'published' in base query
+2. ✅ Search uses ILIKE (case-insensitive), not = operator
+3. ✅ Objectives count via GROUP BY aggregation, defaults to 0
+4. ✅ Total count computed on same filtered query (consistent pagination)
+5. ✅ Category UUID validated by Pydantic (422 on invalid format)
+6. ✅ Limit/offset applied AFTER filtering (correct page size)
+7. ✅ Category loaded via selectinload (no lazy loading issues)
+
+**Observable Proofs:**
+
+Type checking passed:
+```bash
+$ cd code/backend && PYTHONPATH=src python -m mypy src/app/schemas/quest.py src/app/api/v1/endpoints/quests.py
+Success: no issues found in 2 source files
+```
+
+Linting passed:
+```bash
+$ python -m flake8 src/app/schemas/quest.py src/app/api/v1/endpoints/quests.py --max-line-length=88
+(no errors)
+```
+
+**Manual Verification Commands:**
+
+```bash
+# List all published quests (default pagination)
+curl http://localhost:8001/api/v1/quests
+# Expected: {items: [...], total: N, limit: 20, offset: 0}
+
+# Filter by category
+curl "http://localhost:8001/api/v1/quests?category_id={valid-uuid}"
+# Expected: Only quests in that category
+
+# Filter by difficulty
+curl "http://localhost:8001/api/v1/quests?difficulty=easy"
+# Expected: Only easy quests
+
+# Search by keyword
+curl "http://localhost:8001/api/v1/quests?search=python"
+# Expected: Quests with 'python' in title or description (case-insensitive)
+
+# Pagination test
+curl "http://localhost:8001/api/v1/quests?limit=5&offset=5"
+# Expected: 5 items starting from 6th quest
+
+# Invalid category UUID
+curl "http://localhost:8001/api/v1/quests?category_id=invalid"
+# Expected: 422 Validation Error
+
+# Combined filters
+curl "http://localhost:8001/api/v1/quests?difficulty=medium&search=test&limit=10"
+# Expected: Medium difficulty quests matching 'test' search, max 10 results
+```
+
+**Response Schema Example:**
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "title": "Quest Title",
+      "description": "Quest description",
+      "points": 100,
+      "difficulty": "medium",
+      "category": {
+        "id": "uuid",
+        "name": "Category Name",
+        "icon": "icon-name"
+      },
+      "objectives_count": 3,
+      "acceptance_deadline": "2026-02-20T00:00:00Z",
+      "completion_days": 7
+    }
+  ],
+  "total": 15,
+  "limit": 20,
+  "offset": 0
+}
+```
+
+**Quality Gates:**
+- ✅ mypy: Success: no issues found in 2 source files
+- ✅ flake8: No errors
+- ⏳ Integration tests: Pending (requires database setup with test data)
+- ⏳ Manual curl verification: Requires running backend server
+
+**Negative Behavior Verification:**
+
+1. No published quests: Returns {items: [], total: 0, limit: 20, offset: 0}
+2. Invalid UUID: Pydantic returns 422 validation error
+3. No search matches: Returns {items: [], total: 0, ...}
+4. Limit > 100: Capped at 100 by Pydantic le=100 constraint
+5. Invalid difficulty: Rejected by regex pattern ^(easy|medium|hard)$
+
