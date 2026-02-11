@@ -10,6 +10,7 @@ from app.db.models.user import User
 from app.db.models.user_achievement import UserAchievement
 from app.db.models.user_objective import UserObjective
 from app.db.models.user_quest import UserQuest
+from app.db.models.user_streak import UserStreak
 
 __all__ = [
     "User",
@@ -22,4 +23,5 @@ __all__ = [
     "UserAchievement",
     "Notification",
     "SkillTier",
+    "UserStreak",
 ]

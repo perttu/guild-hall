@@ -330,7 +330,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-026"
+        "storyId": "US-026",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -338,8 +340,8 @@
       "kind": "story",
       "title": "Activity Streak Tracking",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-027"
       }
