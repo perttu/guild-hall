@@ -275,7 +275,7 @@
       "kind": "story",
       "title": "Achievement System (Definitions)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-022"
