@@ -343,7 +343,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-027"
+        "storyId": "US-027",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -351,8 +353,8 @@
       "kind": "story",
       "title": "Notification System (Create and List)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-028"
       }

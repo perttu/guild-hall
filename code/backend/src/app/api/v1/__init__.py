@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, leaderboard, quests, user
+from app.api.v1.endpoints import auth, leaderboard, notifications, quests, user
 
 api_router = APIRouter()
 
@@ -12,4 +12,7 @@ api_router.include_router(quests.router, prefix="/quests", tags=["quests"])
 api_router.include_router(user.router, prefix="/user", tags=["user"])
 api_router.include_router(
     leaderboard.router, prefix="/leaderboard", tags=["leaderboard"]
+)
+api_router.include_router(
+    notifications.router, prefix="/notifications", tags=["notifications"]
 )
