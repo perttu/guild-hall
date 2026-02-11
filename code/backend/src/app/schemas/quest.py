@@ -135,3 +135,45 @@ class MyQuestResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class ObjectiveProgressResponse(BaseModel):
+    """Response schema combining Objective data with UserObjective progress."""
+
+    # Objective fields
+    id: UUID = Field(..., description="Objective UUID")
+    title: str = Field(..., description="Objective title")
+    description: str | None = Field(None, description="Objective description")
+    evidence_required: bool = Field(..., description="Whether evidence is required")
+    evidence_type: str = Field(
+        ..., description="Type of evidence (none|text|link|text_or_link)"
+    )
+    depends_on_id: UUID | None = Field(
+        None, description="ID of objective this depends on"
+    )
+    order: int = Field(..., description="Display order")
+
+    # UserObjective progress fields
+    status: str = Field(
+        ...,
+        description="User objective status (locked|available|submitted|approved|rejected)",
+    )
+    evidence: str | None = Field(None, description="Evidence submitted by user")
+    submitted_at: datetime | None = Field(
+        None, description="Timestamp when evidence was submitted"
+    )
+    reviewed_at: datetime | None = Field(
+        None, description="Timestamp when evidence was reviewed"
+    )
+    feedback: str | None = Field(None, description="Feedback from reviewer")
+
+    # Calculated field
+    is_unlocked: bool = Field(
+        ...,
+        description="Whether objective is unlocked (no dependency or dependency completed)",
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True

@@ -1,10 +1,16 @@
 """User endpoints for user-specific data like accepted quests."""
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user, get_db
-from app.schemas.quest import MyQuestResponse, QuestDetailResponse
+from app.schemas.quest import (
+    MyQuestResponse,
+    ObjectiveProgressResponse,
+    QuestDetailResponse,
+)
 from app.services.quest import QuestService
 
 router = APIRouter()
@@ -95,5 +101,112 @@ async def get_my_quests(
             completion_percentage=completion_percentage,
         )
         items.append(my_quest)
+
+    return items
+
+
+@router.get(
+    "/quests/{quest_id}/objectives",
+    response_model=list[ObjectiveProgressResponse],
+    summary="Get quest objectives with user progress",
+    responses={
+        200: {"description": "List of objectives with progress and lock status"},
+        401: {"description": "Unauthorized - authentication required"},
+        404: {"description": "Quest not found in user's accepted quests"},
+    },
+)
+async def get_quest_objectives(
+    quest_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> list[ObjectiveProgressResponse]:
+    """
+    Get quest objectives with user progress including unlock status.
+
+    Returns all objectives for a quest with:
+    - Objective details (title, description, evidence requirements, dependencies)
+    - User progress (status, evidence, timestamps, feedback)
+    - is_unlocked calculation based on dependency completion
+
+    Unlock Logic:
+    - is_unlocked=true if depends_on_id is null (no dependency)
+    - is_unlocked=true if dependency objective has status='approved'
+    - is_unlocked=false if dependency exists and is not approved
+
+    Authorization:
+    - Requires authentication (JWT token)
+    - User must have accepted the quest (UserQuest record exists)
+
+    Returns:
+    - List of objectives sorted by order field
+    - Each objective includes progress data and is_unlocked boolean
+    - Returns 404 if user hasn't accepted the quest
+
+    Raises:
+    - 404 Not Found: User hasn't accepted this quest
+    - 401 Unauthorized: No authentication token provided
+    """
+    service = QuestService(db)
+    objectives_data = await service.get_quest_objectives_with_progress(
+        user_id, quest_id
+    )
+
+    # Build response with is_unlocked calculation
+    # First pass: create mapping of objective_id to user_objective for dependency lookup
+    user_objective_map = {}
+    for objective, user_objective in objectives_data:
+        if user_objective is not None:
+            user_objective_map[objective.id] = user_objective
+
+    # Second pass: build response items with is_unlocked calculation
+    items = []
+    for objective, user_objective in objectives_data:
+        # Calculate is_unlocked
+        if objective.depends_on_id is None:
+            # No dependency, always unlocked
+            is_unlocked = True
+        else:
+            # Check if dependency is approved
+            dependency_user_objective = user_objective_map.get(objective.depends_on_id)
+            if (
+                dependency_user_objective is not None
+                and dependency_user_objective.status == "approved"
+            ):
+                is_unlocked = True
+            else:
+                is_unlocked = False
+
+        # Get progress fields from UserObjective (or defaults if None)
+        if user_objective is not None:
+            status = user_objective.status
+            evidence = user_objective.evidence
+            submitted_at = user_objective.submitted_at
+            reviewed_at = user_objective.reviewed_at
+            feedback = user_objective.feedback
+        else:
+            # Default values if no UserObjective record exists yet
+            status = "locked"
+            evidence = None
+            submitted_at = None
+            reviewed_at = None
+            feedback = None
+
+        # Build response
+        item = ObjectiveProgressResponse(
+            id=objective.id,
+            title=objective.title,
+            description=objective.description,
+            evidence_required=objective.evidence_required,
+            evidence_type=objective.evidence_type,
+            depends_on_id=objective.depends_on_id,
+            order=objective.order,
+            status=status,
+            evidence=evidence,
+            submitted_at=submitted_at,
+            reviewed_at=reviewed_at,
+            feedback=feedback,
+            is_unlocked=is_unlocked,
+        )
+        items.append(item)
 
     return items

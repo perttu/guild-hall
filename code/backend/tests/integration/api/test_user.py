@@ -503,3 +503,340 @@ async def test_get_my_quests_invalid_status_filter_returns_400(
 
     # FastAPI validation should catch this at the router level with 422
     assert response.status_code == 422
+
+
+# Tests for GET /api/v1/user/quests/{quest_id}/objectives
+
+
+@pytest.mark.asyncio
+async def test_get_quest_objectives_returns_objectives_with_progress(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test getting objectives returns array with progress and unlock status."""
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        points=100,
+        difficulty="medium",
+        status="published",
+        completion_days=7,
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Create objectives with dependencies
+    obj1 = Objective(
+        quest_id=quest.id,
+        title="First objective",
+        description="Complete first",
+        evidence_required=True,
+        evidence_type="text",
+        depends_on_id=None,  # No dependency, should be unlocked
+        order=1,
+    )
+    db_session.add(obj1)
+    await db_session.flush()
+
+    obj2 = Objective(
+        quest_id=quest.id,
+        title="Second objective",
+        description="Complete second",
+        evidence_required=False,
+        evidence_type="none",
+        depends_on_id=obj1.id,  # Depends on obj1
+        order=2,
+    )
+    db_session.add(obj2)
+    await db_session.flush()
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+
+    # Create UserObjective for obj1 (approved)
+    user_obj1 = UserObjective(
+        user_id=user.id,
+        objective_id=obj1.id,
+        status="approved",
+        evidence="Completed the first task",
+        submitted_at=datetime.now(UTC) - timedelta(hours=2),
+        reviewed_at=datetime.now(UTC) - timedelta(hours=1),
+        feedback="Great work!",
+    )
+    db_session.add(user_obj1)
+
+    await db_session.commit()
+
+    # Request objectives
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.get(
+        f"/api/v1/user/quests/{quest.id}/objectives",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert len(data) == 2
+
+    # First objective: no dependency, should be unlocked
+    assert data[0]["id"] == str(obj1.id)
+    assert data[0]["title"] == "First objective"
+    assert data[0]["description"] == "Complete first"
+    assert data[0]["evidence_required"] is True
+    assert data[0]["evidence_type"] == "text"
+    assert data[0]["depends_on_id"] is None
+    assert data[0]["order"] == 1
+    assert data[0]["status"] == "approved"
+    assert data[0]["evidence"] == "Completed the first task"
+    assert data[0]["submitted_at"] is not None
+    assert data[0]["reviewed_at"] is not None
+    assert data[0]["feedback"] == "Great work!"
+    assert data[0]["is_unlocked"] is True  # No dependency
+
+    # Second objective: depends on obj1 which is approved, should be unlocked
+    assert data[1]["id"] == str(obj2.id)
+    assert data[1]["title"] == "Second objective"
+    assert data[1]["depends_on_id"] == str(obj1.id)
+    assert data[1]["order"] == 2
+    assert data[1]["status"] == "locked"  # No UserObjective record
+    assert data[1]["evidence"] is None
+    assert data[1]["submitted_at"] is None
+    assert data[1]["reviewed_at"] is None
+    assert data[1]["feedback"] is None
+    assert data[1]["is_unlocked"] is True  # Dependency is approved
+
+
+@pytest.mark.asyncio
+async def test_get_quest_objectives_locked_when_dependency_not_approved(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test objective shows is_unlocked=false when dependency not approved."""
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        points=100,
+        difficulty="medium",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Create objectives with dependency
+    obj1 = Objective(
+        quest_id=quest.id,
+        title="First objective",
+        evidence_required=False,
+        evidence_type="none",
+        depends_on_id=None,
+        order=1,
+    )
+    db_session.add(obj1)
+    await db_session.flush()
+
+    obj2 = Objective(
+        quest_id=quest.id,
+        title="Second objective",
+        evidence_required=False,
+        evidence_type="none",
+        depends_on_id=obj1.id,
+        order=2,
+    )
+    db_session.add(obj2)
+    await db_session.flush()
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+    )
+    db_session.add(user_quest)
+
+    # Create UserObjective for obj1 with status='submitted' (not approved)
+    user_obj1 = UserObjective(
+        user_id=user.id,
+        objective_id=obj1.id,
+        status="submitted",  # Not approved yet
+    )
+    db_session.add(user_obj1)
+
+    await db_session.commit()
+
+    # Request objectives
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.get(
+        f"/api/v1/user/quests/{quest.id}/objectives",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert len(data) == 2
+    # First objective: unlocked (no dependency)
+    assert data[0]["is_unlocked"] is True
+    assert data[0]["status"] == "submitted"
+
+    # Second objective: locked (dependency not approved)
+    assert data[1]["is_unlocked"] is False
+    assert data[1]["depends_on_id"] == str(obj1.id)
+
+
+@pytest.mark.asyncio
+async def test_get_quest_objectives_returns_404_for_unaccepted_quest(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test 404 when user hasn't accepted the quest."""
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create quest
+    quest = Quest(
+        title="Unaccepted Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # User has NOT accepted this quest
+
+    # Request objectives
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.get(
+        f"/api/v1/user/quests/{quest.id}/objectives",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
+    data = response.json()
+    assert "not found" in data["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_get_quest_objectives_without_auth_returns_401(
+    async_client: AsyncClient,
+) -> None:
+    """Test accessing endpoint without authentication returns 401."""
+    from uuid import uuid4
+
+    quest_id = uuid4()
+    response = await async_client.get(f"/api/v1/user/quests/{quest_id}/objectives")
+
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_get_quest_objectives_sorted_by_order(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test objectives are returned sorted by order field."""
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        points=100,
+        difficulty="medium",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Create objectives with non-sequential orders
+    obj_order_3 = Objective(
+        quest_id=quest.id,
+        title="Third",
+        evidence_required=False,
+        evidence_type="none",
+        order=3,
+    )
+    obj_order_1 = Objective(
+        quest_id=quest.id,
+        title="First",
+        evidence_required=False,
+        evidence_type="none",
+        order=1,
+    )
+    obj_order_2 = Objective(
+        quest_id=quest.id,
+        title="Second",
+        evidence_required=False,
+        evidence_type="none",
+        order=2,
+    )
+    db_session.add_all([obj_order_3, obj_order_1, obj_order_2])
+    await db_session.flush()
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Request objectives
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.get(
+        f"/api/v1/user/quests/{quest.id}/objectives",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert len(data) == 3
+    # Verify sorting by order field
+    assert data[0]["title"] == "First"
+    assert data[0]["order"] == 1
+    assert data[1]["title"] == "Second"
+    assert data[1]["order"] == 2
+    assert data[2]["title"] == "Third"
+    assert data[2]["order"] == 3

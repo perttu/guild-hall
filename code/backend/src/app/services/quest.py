@@ -442,3 +442,74 @@ class QuestService:
             results.append((user_quest, quest, objectives_completed, objectives_total))
 
         return results
+
+    async def get_quest_objectives_with_progress(
+        self, user_id: str, quest_id: UUID
+    ) -> list[tuple[Objective, UserObjective | None]]:
+        """
+        Get quest objectives with user progress for a specific quest.
+
+        Business Rules:
+        - User must have accepted the quest (UserQuest record exists)
+        - Returns all objectives for the quest with their progress
+        - If UserObjective doesn't exist, progress will be None
+
+        Args:
+            user_id: User ID (UUID string)
+            quest_id: Quest UUID
+
+        Returns:
+            List of tuples containing:
+            - Objective record
+            - UserObjective record (or None if not yet created)
+
+        Raises:
+            HTTPException: 404 if user hasn't accepted the quest
+        """
+        user_uuid = UUID(user_id)
+
+        # Check if user has accepted this quest
+        user_quest_query = select(UserQuest).where(
+            UserQuest.user_id == user_uuid,
+            UserQuest.quest_id == quest_id,
+        )
+        user_quest_result = await self.db.execute(user_quest_query)
+        user_quest = user_quest_result.scalar_one_or_none()
+
+        if user_quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Quest {quest_id} not found in user's accepted quests",
+            )
+
+        # Get all objectives for this quest, ordered by order field
+        objectives_query = (
+            select(Objective)
+            .where(Objective.quest_id == quest_id)
+            .order_by(Objective.order)
+        )
+        objectives_result = await self.db.execute(objectives_query)
+        objectives = objectives_result.scalars().all()
+
+        # Get all user objectives for these objectives in one query
+        if objectives:
+            objective_ids = [obj.id for obj in objectives]
+            user_objectives_query = select(UserObjective).where(
+                UserObjective.user_id == user_uuid,
+                UserObjective.objective_id.in_(objective_ids),
+            )
+            user_objectives_result = await self.db.execute(user_objectives_query)
+            user_objectives_list = user_objectives_result.scalars().all()
+
+            # Create mapping for quick lookup
+            user_objectives_map = {uo.objective_id: uo for uo in user_objectives_list}
+        else:
+            user_objectives_map = {}
+
+        # Build result list with objectives and their progress
+        results = []
+        for objective in objectives:
+            user_objective = user_objectives_map.get(objective.id)
+            results.append((objective, user_objective))
+
+        return results
