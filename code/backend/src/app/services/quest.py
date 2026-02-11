@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.db.models import Notification, Objective, Quest, User, UserQuest
+from app.db.models import Notification, Objective, Quest, User, UserObjective, UserQuest
 
 
 class QuestService:
@@ -365,3 +365,80 @@ class QuestService:
         await self.db.refresh(user_quest)
 
         return user_quest
+
+    async def get_user_quests(
+        self, user_id: str, status_filter: str | None = None
+    ) -> list[
+        tuple[UserQuest, Quest, int, int]
+    ]:  # Returns (user_quest, quest, completed_count, total_count)
+        """
+        Get user's accepted quests with progress information.
+
+        Args:
+            user_id: User ID (UUID string)
+            status_filter: Optional filter by status (accepted|completed|abandoned)
+
+        Returns:
+            List of tuples containing:
+            - UserQuest record
+            - Quest with category and objectives
+            - Number of approved objectives
+            - Total number of objectives
+
+        Raises:
+            HTTPException: 400 if status filter is invalid
+        """
+        user_uuid = UUID(user_id)
+
+        # Validate status filter
+        valid_statuses = {"accepted", "in_progress", "completed", "abandoned"}
+        if status_filter is not None and status_filter not in valid_statuses:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid status filter. Must be one of: {', '.join(valid_statuses)}",
+            )
+
+        # Build base query for user's quests
+        query = (
+            select(UserQuest, Quest)
+            .join(Quest, UserQuest.quest_id == Quest.id)
+            .where(UserQuest.user_id == user_uuid)
+            .options(
+                selectinload(Quest.category),
+                selectinload(Quest.objectives),
+            )
+        )
+
+        # Apply status filter
+        if status_filter is not None:
+            query = query.where(UserQuest.status == status_filter)
+
+        # Sort by accepted_at descending (most recent first)
+        query = query.order_by(UserQuest.accepted_at.desc())
+
+        # Execute query
+        result = await self.db.execute(query)
+        user_quest_data = result.all()
+
+        # Calculate progress for each quest
+        results = []
+        for user_quest, quest in user_quest_data:
+            # Get total objectives count
+            objectives_total = len(quest.objectives)
+
+            # Get approved objectives count
+            if objectives_total > 0:
+                objective_ids = [obj.id for obj in quest.objectives]
+                approved_query = select(func.count(UserObjective.objective_id)).where(
+                    UserObjective.user_id == user_uuid,
+                    UserObjective.objective_id.in_(objective_ids),
+                    UserObjective.status == "approved",
+                )
+                approved_result = await self.db.execute(approved_query)
+                objectives_completed = approved_result.scalar_one()
+            else:
+                objectives_completed = 0
+
+            results.append((user_quest, quest, objectives_completed, objectives_total))
+
+        return results

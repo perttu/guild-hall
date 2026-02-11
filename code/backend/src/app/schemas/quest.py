@@ -109,3 +109,29 @@ class UserQuestResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class MyQuestResponse(BaseModel):
+    """Response schema for user's accepted quests with progress tracking."""
+
+    user_id: UUID = Field(..., description="User UUID")
+    quest_id: UUID = Field(..., description="Quest UUID")
+    status: str = Field(
+        ...,
+        description="UserQuest status (accepted|in_progress|completed|abandoned)",
+    )
+    accepted_at: datetime = Field(..., description="Timestamp when quest was accepted")
+    deadline: datetime | None = Field(
+        None, description="Calculated completion deadline"
+    )
+    quest: QuestDetailResponse = Field(..., description="Full quest details")
+    objectives_completed: int = Field(..., description="Number of approved objectives")
+    objectives_total: int = Field(..., description="Total number of objectives")
+    completion_percentage: int = Field(
+        ..., description="Completion percentage (0-100)", ge=0, le=100
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True

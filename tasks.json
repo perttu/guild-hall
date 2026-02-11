@@ -187,7 +187,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-015"
+        "storyId": "US-015",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -195,8 +197,8 @@
       "kind": "story",
       "title": "My Quests Endpoint (User Progress)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-016"
       }
