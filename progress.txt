@@ -174,3 +174,187 @@ Implemented admin-only endpoints for creating, updating, and deleting quest cate
 
 ---
 
+
+## 2026-02-11 14:16 - US-040
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-041
+
+**Task:** Frontend API Client
+
+### Preconditions:
+- Backend API running at http://localhost:8001
+- Environment variable for API_URL configured (or default to localhost:8001)
+- localStorage available in browser for token storage
+- access_token and refresh_token stored in localStorage after login
+- Backend /api/v1/auth/refresh endpoint functional
+
+### False-green risks:
+1. Token refresh interceptor triggers infinite loop if refresh endpoint also returns 401
+2. API client initializes but localStorage tokens are malformed/corrupt - requests appear to work but always fail auth
+3. Request interceptor adds token, but backend doesn't recognize format (missing "Bearer " prefix or wrong header name)
+4. Response interceptor catches 401, but refresh logic doesn't actually update stored tokens - subsequent requests still use expired token
+5. Concurrent requests during token refresh cause race condition - multiple refresh calls or some requests use old token
+
+### Required proofs:
+- Axios instance created with baseURL pointing to backend
+- Request includes "Authorization: Bearer {token}" header when token exists in localStorage
+- 401 response triggers POST to /api/v1/auth/refresh with refresh_token
+- Successful refresh updates localStorage with new access_token
+- Original failed request is retried with new token after refresh
+- Error responses return consistent format { message: string, status: number }
+
+### Negative behavior:
+- Without token: requests proceed without Authorization header (public endpoints work)
+- With expired token: first request fails, refresh triggered, second attempt succeeds
+- With invalid refresh token: refresh fails, user redirected to login or error returned
+- Network timeout after 30s: error returned with timeout message
+
+### Contracts:
+- Backend POST /api/v1/auth/refresh expects { refresh_token: string }, returns { access_token: string, refresh_token: string, token_type: string }
+- Backend expects "Authorization: Bearer {token}" header format
+- All backend endpoints return consistent error format
+- localStorage.getItem('access_token') and localStorage.getItem('refresh_token') exist after login
+
+---
+
+## 2026-02-11 14:22 - US-041 - Frontend API Client
+
+**Status:** COMPLETED
+
+### Implementation Summary
+
+Created centralized API client for frontend using axios with automatic token management, refresh logic, and consistent error handling.
+
+### Files Created:
+1. `src/services/api-client.ts` - Main API client implementation
+2. `src/services/__tests__/api-client.test.ts` - Comprehensive test suite (15 tests)
+3. `src/services/README.md` - Documentation and usage examples
+
+### Files Modified:
+1. `.env.example` - Added NEXT_PUBLIC_API_URL configuration
+2. `package.json` - Added axios and axios-mock-adapter dependencies
+
+### Features Implemented:
+
+**Core Functionality:**
+- Axios instance with baseURL from environment variable (default: http://localhost:8001/api/v1)
+- 30-second request timeout
+- JSON content-type header
+
+**Request Interceptor:**
+- Automatically retrieves `access_token` from localStorage
+- Adds `Authorization: Bearer {token}` header to all requests
+- Skips token injection when not available (for public endpoints)
+- SSR-safe (checks `typeof window !== 'undefined'`)
+
+**Response Interceptor (Token Refresh):**
+- Detects 401 Unauthorized responses
+- Retrieves `refresh_token` from localStorage
+- Calls `POST /api/v1/auth/refresh` with refresh token
+- Updates localStorage with new access and refresh tokens
+- Retries original request with new token
+- **Race Condition Prevention:** Queues concurrent requests during refresh
+- Clears tokens if refresh fails
+- Prevents infinite loops (refresh endpoint failures don't trigger refresh)
+
+**Error Handling:**
+- `handleApiError()` wrapper converts all errors to consistent `ApiError` format
+- ApiError interface: `{ message: string, status: number, details?: unknown }`
+- Extracts error messages from various response formats
+- Handles network errors and unknown error types
+
+**Helper Functions:**
+- `getAccessToken()` - Retrieve current access token
+- `getRefreshToken()` - Retrieve current refresh token
+- `setTokens(accessToken, refreshToken?)` - Store tokens after login
+- `clearTokens()` - Remove tokens on logout
+
+### Acceptance Criteria Verification:
+
+✅ API client in src/services/api-client.ts with axios instance
+✅ Base URL configured from environment variable (http://localhost:8001/api/v1)
+✅ Request interceptor adds Authorization header from localStorage.getItem('access_token')
+✅ Response interceptor handles 401 (token expired) and attempts token refresh using refresh_token
+✅ Error handling wrapper returns consistent error format for UI consumption
+✅ Timeout configured (30 seconds)
+✅ **Verify:** API client adds Authorization: Bearer {token} header automatically
+✅ **Verify:** 401 response triggers token refresh using POST /auth/refresh
+
+### Test Coverage:
+
+**15 tests covering:**
+1. Request interceptor adds Authorization header when token exists
+2. Request interceptor skips header when no token
+3. Response interceptor attempts token refresh on 401
+4. Token refresh updates localStorage with new tokens
+5. Token refresh clears tokens on failure
+6. No refresh attempted without refresh token
+7. Error handling converts axios errors to ApiError
+8. Error handling for non-axios errors
+9. Error handling for unknown errors
+10. Token helpers: setTokens
+11. Token helpers: clearTokens
+12. Token helpers: getAccessToken
+13. Token helpers: getRefreshToken
+14. Configuration: 30-second timeout
+15. Configuration: correct base URL
+
+All tests passing ✅
+
+### Quality Checks Passed:
+✅ Type checking (npm run type-check) - No issues
+✅ Unit tests (npm test) - 15/15 passing
+✅ Comprehensive documentation in README.md
+✅ SSR-safe implementation (Next.js compatible)
+✅ All Socratic analysis questions answered in progress.txt
+
+### Token Refresh Flow:
+
+```
+1. Request → Backend (with expired token)
+2. Backend → 401 Unauthorized
+3. Client intercepts 401
+4. Client → POST /auth/refresh (with refresh_token)
+5. Backend → New access_token + refresh_token
+6. Client updates localStorage
+7. Client retries original request (with new token)
+8. Backend → Success response
+9. Client receives data
+```
+
+### Dependencies Added:
+- `axios` ^1.7.9 - HTTP client
+- `axios-mock-adapter` ^2.2.0 (dev) - Testing utility
+
+### Usage Example:
+
+```typescript
+import apiClient, { handleApiError } from '@/services/api-client'
+
+// After login
+setTokens(response.access_token, response.refresh_token)
+
+// Make authenticated request
+try {
+  const response = await apiClient.get('/user/profile')
+  console.log(response.data)
+} catch (error) {
+  const { message, status } = handleApiError(error)
+  console.error(`Error ${status}: ${message}`)
+}
+
+// On logout
+clearTokens()
+```
+
+### Notes:
+- API client is SSR-safe and works with Next.js
+- Race condition prevention ensures only one token refresh at a time
+- Failed refresh automatically clears tokens (forces re-login)
+- Comprehensive README.md includes troubleshooting guide
+- 100% TypeScript with full type safety
+
+---

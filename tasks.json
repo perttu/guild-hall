@@ -510,7 +510,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-040"
+        "storyId": "US-040",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -518,11 +520,14 @@
       "kind": "story",
       "title": "Frontend API Client",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-041"
-      }
+      },
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error: **Description:** Create centralized API client for frontend using axios with automatic token injection, response interceptors for auth errors, and consistent error handling.",
+      "reviewSkippedAt": "2026-02-11T12:25:09Z"
     },
     {
       "id": "US-042",
