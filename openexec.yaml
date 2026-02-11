@@ -1,0 +1,281 @@
+project:
+  name: guild-hall
+  type: fullstack-webapp
+  stack:
+    backend: fastapi
+    frontend: nextjs
+    database: postgresql
+    containerization: docker-compose
+
+agents:
+  default: claude
+
+quality:
+  gates:
+    # Layer 1: Dependencies Install
+    - deps_install
+
+    # Layer 2: Services Start (CRITICAL - Would have caught missing packages)
+    - services_start
+
+    # Layer 3: Services Respond
+    - services_respond
+
+    # Layer 4: Frontend Renders
+    - frontend_renders
+
+    # Layer 5: E2E Tests (Only run if Layers 1-4 pass)
+    - e2e
+
+    # Standard quality gates
+    - typecheck
+    - lint
+
+  custom:
+    # Layer 1: Dependencies Install
+    - name: deps_install
+      command: |
+        # Backend dependencies
+        cd code/backend || exit 1
+        pip install -q -r requirements.txt || exit 1
+        echo "✓ Backend dependencies installed"
+
+        # Frontend dependencies
+        cd ../../ || exit 1
+        npm ci || exit 1
+        echo "✓ Frontend dependencies installed"
+      mode: blocking
+
+    # Layer 2: Services Start (CRITICAL - This would have caught the missing packages issue)
+    - name: services_start
+      command: |
+        set -e
+
+        # Clean up any existing containers
+        docker-compose -f docker-compose.dev.yml down -v 2>/dev/null || true
+
+        # Start all services
+        docker-compose -f docker-compose.dev.yml up -d
+
+        # Wait for containers to be running (not just created)
+        echo "Waiting for containers to start..."
+        sleep 10
+
+        # Verify all containers are running (not exited/restarting)
+        BACKEND_STATUS=$(docker-compose -f docker-compose.dev.yml ps backend | grep -c "Up" || echo "0")
+        FRONTEND_STATUS=$(docker-compose -f docker-compose.dev.yml ps frontend | grep -c "Up" || echo "0")
+        POSTGRES_STATUS=$(docker-compose -f docker-compose.dev.yml ps postgres | grep -c "Up" || echo "0")
+
+        if [ "$BACKEND_STATUS" = "0" ]; then
+          echo "❌ Backend container failed to start or exited"
+          docker-compose -f docker-compose.dev.yml logs backend | tail -50
+          docker-compose -f docker-compose.dev.yml down -v
+          exit 1
+        fi
+
+        if [ "$FRONTEND_STATUS" = "0" ]; then
+          echo "❌ Frontend container failed to start or exited"
+          docker-compose -f docker-compose.dev.yml logs frontend | tail -50
+          docker-compose -f docker-compose.dev.yml down -v
+          exit 1
+        fi
+
+        if [ "$POSTGRES_STATUS" = "0" ]; then
+          echo "❌ Postgres container failed to start"
+          docker-compose -f docker-compose.dev.yml logs postgres | tail -20
+          docker-compose -f docker-compose.dev.yml down -v
+          exit 1
+        fi
+
+        echo "✓ All containers are running"
+        docker-compose -f docker-compose.dev.yml ps
+
+        # Cleanup
+        docker-compose -f docker-compose.dev.yml down -v
+      mode: blocking
+
+    # Layer 3: Services Respond
+    - name: services_respond
+      command: |
+        set -e
+
+        # Start services
+        docker-compose -f docker-compose.dev.yml up -d
+
+        # Wait for services to be ready
+        echo "Waiting for services to respond..."
+
+        # Backend health check (retry up to 30 seconds)
+        RETRIES=30
+        while [ $RETRIES -gt 0 ]; do
+          if curl -f http://localhost:8001/health > /dev/null 2>&1; then
+            echo "✓ Backend responds at http://localhost:8001/health"
+            break
+          fi
+          RETRIES=$((RETRIES-1))
+          sleep 1
+        done
+
+        if [ $RETRIES -eq 0 ]; then
+          echo "❌ Backend not responding after 30 seconds"
+          docker-compose -f docker-compose.dev.yml logs backend | tail -50
+          docker-compose -f docker-compose.dev.yml down -v
+          exit 1
+        fi
+
+        # Frontend health check (retry up to 30 seconds)
+        RETRIES=30
+        while [ $RETRIES -gt 0 ]; do
+          if curl -f http://localhost:3001 > /dev/null 2>&1; then
+            echo "✓ Frontend responds at http://localhost:3001"
+            break
+          fi
+          RETRIES=$((RETRIES-1))
+          sleep 1
+        done
+
+        if [ $RETRIES -eq 0 ]; then
+          echo "❌ Frontend not responding after 30 seconds"
+          docker-compose -f docker-compose.dev.yml logs frontend | tail -50
+          docker-compose -f docker-compose.dev.yml down -v
+          exit 1
+        fi
+
+        echo "✓ All services responding"
+
+        # Cleanup
+        docker-compose -f docker-compose.dev.yml down -v
+      mode: blocking
+
+    # Layer 4: Frontend Renders
+    - name: frontend_renders
+      command: |
+        set -e
+
+        # Start services
+        docker-compose -f docker-compose.dev.yml up -d
+
+        # Wait for services to be ready
+        sleep 15
+
+        # Check frontend actually renders HTML (not just "loading...")
+        RESPONSE=$(curl -s http://localhost:3001)
+
+        if echo "$RESPONSE" | grep -q "<html"; then
+          echo "✓ Frontend renders HTML"
+        else
+          echo "❌ Frontend not rendering HTML"
+          echo "Response: $RESPONSE"
+          docker-compose -f docker-compose.dev.yml logs frontend | tail -50
+          docker-compose -f docker-compose.dev.yml down -v
+          exit 1
+        fi
+
+        # Check for common error indicators
+        if echo "$RESPONSE" | grep -qi "error\|exception\|failed to compile"; then
+          echo "⚠ Frontend HTML contains error indicators"
+          echo "$RESPONSE" | grep -i "error\|exception\|failed"
+          docker-compose -f docker-compose.dev.yml down -v
+          exit 1
+        fi
+
+        echo "✓ Frontend renders without errors"
+
+        # Cleanup
+        docker-compose -f docker-compose.dev.yml down -v
+      mode: blocking
+
+    # Layer 5: E2E Tests (Only after Layers 1-4 pass)
+    - name: e2e
+      command: |
+        set -e
+
+        # Start services for E2E tests
+        docker-compose -f docker-compose.dev.yml up -d
+
+        # Wait for services to be ready
+        sleep 15
+
+        # Verify services are responding before running tests
+        curl -f http://localhost:8001/health > /dev/null || exit 1
+        curl -f http://localhost:3001 > /dev/null || exit 1
+
+        # Run E2E tests
+        npm run test:e2e || {
+          echo "❌ E2E tests failed"
+          docker-compose -f docker-compose.dev.yml logs | tail -100
+          docker-compose -f docker-compose.dev.yml down -v
+          exit 1
+        }
+
+        echo "✓ E2E tests passed"
+
+        # Cleanup
+        docker-compose -f docker-compose.dev.yml down -v
+      mode: blocking
+
+    # Type checking
+    - name: typecheck
+      command: |
+        # Backend type checking
+        cd code/backend && mypy src/ || exit 1
+        echo "✓ Backend type checking passed"
+
+        # Frontend type checking
+        cd ../../ && npm run type-check || exit 1
+        echo "✓ Frontend type checking passed"
+      mode: blocking
+
+    # Linting
+    - name: lint
+      command: |
+        # Backend linting
+        cd code/backend && ruff check src/ || exit 1
+        echo "✓ Backend linting passed"
+
+        # Frontend linting
+        cd ../../ && npm run lint || exit 1
+        echo "✓ Frontend linting passed"
+      mode: blocking
+
+# Story type detection for automatic gate selection
+quality_rules:
+  # Backend stories: deps_install, services_start, services_respond, typecheck, lint
+  backend_story_patterns:
+    - "API"
+    - "endpoint"
+    - "backend"
+    - "FastAPI"
+    - "database"
+    - "migration"
+    - "model"
+    - "POST"
+    - "GET"
+    - "PUT"
+    - "DELETE"
+
+  # Frontend stories: deps_install, services_start, frontend_renders, typecheck, lint
+  frontend_story_patterns:
+    - "component"
+    - "page"
+    - "UI"
+    - "Next.js"
+    - "React"
+    - "form"
+    - "button"
+    - "modal"
+
+  # E2E/Integration test stories: ALL gates (deps_install through e2e)
+  test_story_patterns:
+    - "E2E"
+    - "integration test"
+    - "user flow"
+    - "test"
+
+  # Docker/Infrastructure stories: deps_install, services_start, services_respond
+  infrastructure_story_patterns:
+    - "Docker"
+    - "compose"
+    - "container"
+    - "deployment"
+    - "environment"
