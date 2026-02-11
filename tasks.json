@@ -418,14 +418,11 @@
       "kind": "story",
       "title": "GM Evidence Approval/Rejection",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-033"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770806567-6306"
-      ]
+      }
     },
     {
       "id": "US-034",
