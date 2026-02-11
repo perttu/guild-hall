@@ -17,7 +17,6 @@ from app.db.models import (
     UserObjective,
     UserQuest,
 )
-from app.services.achievement import AchievementService
 from app.services.gamification import GamificationService
 from app.services.objective import ObjectiveService
 
@@ -392,17 +391,24 @@ class QuestService:
         )
         self.db.add(notification)
 
-        # Check for newly unlocked achievements
-        achievement_service = AchievementService(self.db)
-        achievements = await achievement_service.check_quest_completion(
-            user_uuid, quest_id
-        )
-
-        # Commit all changes
+        # Commit quest completion changes before checking achievements
+        # This ensures the quest count and points are updated before criteria evaluation
         await self.db.commit()
         await self.db.refresh(user_quest)
 
-        return user_quest, quest.points, achievements
+        # Check for newly unlocked achievements
+        # Check both quest-based and point-based achievements
+        quest_achievements = await gamification_service.check_and_unlock_achievements(
+            user_uuid, "quest_completed"
+        )
+        point_achievements = await gamification_service.check_and_unlock_achievements(
+            user_uuid, "points_awarded"
+        )
+
+        # Combine both lists (no duplicates since check_and_unlock prevents them)
+        all_achievements = quest_achievements + point_achievements
+
+        return user_quest, quest.points, all_achievements
 
     async def abandon_quest(self, user_id: str, quest_id: UUID) -> UserQuest:
         """
