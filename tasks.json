@@ -560,17 +560,11 @@
       "kind": "story",
       "title": "Replace Objective and Evidence Hooks",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-044"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770818152-19595"
-      ],
-      "needsReview": true,
-      "reviewSkippedReason": "codex: Auth error:  * - Token refresh on 401 responses",
-      "reviewSkippedAt": "2026-02-11T14:07:07Z"
+      }
     },
     {
       "id": "US-045",
