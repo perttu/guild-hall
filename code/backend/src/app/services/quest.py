@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.models import Notification, Objective, Quest, User, UserObjective, UserQuest
+from app.services.objective import ObjectiveService
 
 
 class QuestService:
@@ -580,25 +581,16 @@ class QuestService:
                 detail="Evidence is required for this objective",
             )
 
-        # Check if objective is unlocked (validate dependencies)
-        if objective.depends_on_id is not None:
-            # Load dependency's UserObjective to check if approved
-            dependency_user_objective_query = select(UserObjective).where(
-                UserObjective.user_id == user_uuid,
-                UserObjective.objective_id == objective.depends_on_id,
+        # Check if objective is unlocked (validate dependency chain)
+        objective_service = ObjectiveService(self.db)
+        is_unlocked = await objective_service.check_objective_unlocked(
+            user_uuid, objective_id
+        )
+        if not is_unlocked:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This objective is locked. Complete the required dependencies first.",
             )
-            dependency_result = await self.db.execute(dependency_user_objective_query)
-            dependency_user_objective = dependency_result.scalar_one_or_none()
-
-            # If dependency doesn't exist or is not approved, objective is locked
-            if (
-                dependency_user_objective is None
-                or dependency_user_objective.status != "approved"
-            ):
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="This objective is locked. Complete the required dependency first.",
-                )
 
         # Check if UserObjective exists, if not create it
         user_objective_query = select(UserObjective).where(

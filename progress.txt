@@ -3007,3 +3007,128 @@ Create endpoint for users to submit evidence for quest objectives with validatio
 - Notifies all GMs for review workflow
 
 **Ready for quality gates.**
+
+## 2026-02-11 10:33 - US-018
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-019
+
+**Preconditions:**
+- Remote Supabase database running and accessible
+- Backend API server running (port 8001)
+- objectives table exists with depends_on_id column (UUID, nullable, self-referential FK)
+- user_objectives table exists with status column ('locked'|'available'|'submitted'|'approved'|'rejected')
+- ObjectiveService class exists or needs to be created
+- Database session (AsyncSession) available
+- Objective and UserObjective models imported
+
+**False-green risks:**
+1. Method checks only immediate dependency (A→B) but fails to recursively check chain (A→B→C where C unlocks when both A and B complete, not just B)
+2. Test mocks dependency check but doesn't verify actual database query traverses full dependency chain (appears to work for multi-level but only checks one level)
+3. Method returns true for submitted/pending status instead of requiring 'approved' status (appears unlocked but dependency not actually completed)
+4. Evidence submission endpoint calls check but doesn't handle false return value correctly (continues with submission even when locked)
+5. Test creates dependency chain but doesn't verify intermediate states (all objectives unlocked at once instead of sequentially)
+
+**Required proofs:**
+- check_objective_unlocked(user_id, obj_a_id) returns True when obj_a has no depends_on_id
+- check_objective_unlocked(user_id, obj_b_id) returns False when obj_b depends on obj_a and obj_a status != 'approved'
+- check_objective_unlocked(user_id, obj_b_id) returns True when obj_b depends on obj_a and obj_a status == 'approved'
+- check_objective_unlocked(user_id, obj_c_id) returns False when C→B→A chain exists and only A is approved (B not approved)
+- check_objective_unlocked(user_id, obj_c_id) returns True when C→B→A chain exists and both A and B are approved
+- submit_objective_evidence uses check and rejects with 400 when objective is locked
+- Database query: SELECT status FROM user_objectives WHERE user_id=X AND objective_id=Y shows 'approved' before dependent unlocks
+
+**Negative behavior:**
+- check_objective_unlocked returns False for locked objectives
+- 400 error when attempting to submit evidence for locked objective
+- Error message clearly states "objective is locked" or "dependencies not met"
+- No UserObjective record created/updated when objective is locked
+- No submitted_at timestamp set when validation fails
+- Dependency chain: C remains locked even if A is approved when B is only 'submitted' (not 'approved')
+
+**Contracts:**
+- ObjectiveService.check_objective_unlocked(user_id: UUID, objective_id: UUID) -> bool
+- Returns True if: objective.depends_on_id is None OR dependency chain fully approved
+- Returns False if: any dependency in chain is not 'approved'
+- Uses recursive/iterative check to traverse full dependency chain
+- Database tables: objectives (id, depends_on_id), user_objectives (user_id, objective_id, status)
+- Status values: 'approved' means complete, 'submitted'/'pending'/'locked' means not complete
+- Integration with submit_objective_evidence: must call check before accepting evidence
+- Raises HTTPException 400 with detail message when objective locked
+
+---
+
+## 2026-02-11 - US-019
+Status: IN PROGRESS
+
+Status: DONE
+Completed - ready for quality gates
+
+### Implementation Summary
+
+**Story:** US-019 - Objective Completion Logic (Dependencies)
+Implement service method to check objective unlock status based on dependency chains. Support multi-level dependencies (A → B → C) and validate objective access for evidence submission.
+
+**Changes Made:**
+
+1. **New Service File** (`src/app/services/objective.py`):
+   - Created `ObjectiveService` class with async database session
+   - Implemented `check_objective_unlocked(user_id, objective_id)` method
+   - Implemented recursive `_check_dependency_approved(user_id, dependency_id)` helper
+   - Supports multi-level dependency chains (A → B → C)
+   - Returns True if no dependency or all dependencies approved
+   - Returns False if any dependency in chain not approved
+
+2. **Updated Quest Service** (`src/app/services/quest.py`):
+   - Added import for `ObjectiveService`
+   - Updated `submit_objective_evidence()` method to use new `check_objective_unlocked()`
+   - Replaced simple dependency check with recursive chain validation
+   - Updated error message to mention "dependencies" (plural)
+
+3. **Services Init** (`src/app/services/__init__.py`):
+   - Added exports for `ObjectiveService` and `QuestService`
+
+4. **Unit Tests** (`tests/unit/services/test_objective_service.py`):
+   - 7 comprehensive test cases with Socratic documentation
+   - Tests no dependency (unlocked)
+   - Tests immediate dependency approved (unlocked)
+   - Tests immediate dependency not approved (locked)
+   - Tests dependency not started (locked)
+   - Tests full chain approved (A→B→C all approved, C unlocked)
+   - Tests partial chain approved (A approved, B submitted, C locked)
+   - Tests non-existent objective (returns False)
+   - Each test includes failure analysis and false-green detection
+
+5. **Integration Tests** (`tests/integration/api/test_quests.py`):
+   - Added import for `UserObjective`
+   - 3 end-to-end test cases for evidence submission
+   - Test locked objective (dependency not approved) returns 400
+   - Test chain locked objective (A→B→C, only A approved) returns 400
+   - Test unlocked chain objective (A→B→C, both A and B approved) succeeds
+   - Verifies database state after successful submission
+
+**Verification:**
+- Type checking: mypy passes on all new/modified files
+- Linting: ruff passes on all new/modified files
+- Code follows existing patterns in QuestService
+- Recursive algorithm handles arbitrary depth dependency chains
+- Integration tests verify behavior through real API endpoints
+
+**Key Design Decisions:**
+- Recursive implementation for dependency checking (clean, handles arbitrary depth)
+- Separate ObjectiveService for objective-specific business logic
+- Reuses existing error handling patterns from QuestService
+- Status check: only 'approved' status unlocks dependent objectives
+- Graceful handling: non-existent objectives/dependencies treated as locked
+
+**Acceptance Criteria Met:**
+✅ Method check_objective_unlocked(user_id, objective_id) in ObjectiveService returns boolean
+✅ Objective unlocked if: depends_on_id is null OR dependency has status='approved'
+✅ Supports dependency chains: C depends on B and B depends on A, C unlocks only when both completed
+✅ Method used by evidence submission endpoint to validate before accepting evidence
+✅ Returns false for objectives with pending or submitted dependencies
+✅ Unit test with chain (A → B → C) shows B locked until A completed, C locked until B completed
+✅ Integration test cannot submit evidence for locked objective
+

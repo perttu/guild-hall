@@ -8,7 +8,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, hash_password
-from app.db.models import Category, Notification, Objective, Quest, User, UserQuest
+from app.db.models import (
+    Category,
+    Notification,
+    Objective,
+    Quest,
+    User,
+    UserObjective,
+    UserQuest,
+)
 
 
 @pytest.mark.asyncio
@@ -647,3 +655,354 @@ async def test_accept_quest_without_auth_returns_401(
     response = await async_client.post(f"/api/v1/quests/{quest.id}/accept")
 
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_submit_evidence_for_locked_objective_returns_400(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test submitting evidence for locked objective returns 400.
+
+    What failure would this test catch?
+    - Evidence submission endpoint not calling check_objective_unlocked
+    - Evidence submission accepting evidence for locked objectives
+    - Dependency validation not working in integration context
+
+    What change would make this test pass incorrectly?
+    - Always returning 400 for any evidence submission
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies locked objectives reject evidence submission with 400 error
+    """
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.commit()
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        description="Test",
+        points=100,
+        difficulty="easy",
+        status="published",
+        completion_days=7,
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Create dependency chain: A (no dep) → B (dep on A)
+    obj_a = Objective(
+        quest_id=quest.id,
+        title="Objective A",
+        description="First objective",
+        evidence_required=True,
+        evidence_type="text",
+        depends_on_id=None,
+        order=1,
+    )
+    db_session.add(obj_a)
+    await db_session.commit()
+    await db_session.refresh(obj_a)
+
+    obj_b = Objective(
+        quest_id=quest.id,
+        title="Objective B",
+        description="Second objective",
+        evidence_required=True,
+        evidence_type="text",
+        depends_on_id=obj_a.id,
+        order=2,
+    )
+    db_session.add(obj_b)
+    await db_session.commit()
+    await db_session.refresh(obj_b)
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Try to submit evidence for B when A is not approved (locked)
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/user/objectives/{obj_b.id}/submit",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"evidence": "My evidence for B"},
+    )
+
+    assert response.status_code == 400
+    assert "locked" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_submit_evidence_for_chain_locked_objective_returns_400(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test submitting evidence for objective in chain where intermediate is not approved.
+
+    Tests chain: A → B → C where only A is approved, B is submitted (not approved).
+    C should be locked.
+
+    What failure would this test catch?
+    - Method checking only immediate dependency, not full chain
+    - Evidence submission allowing submission when intermediate dependency not approved
+    - Method returning true when only first in chain is approved
+
+    What change would make this test pass incorrectly?
+    - Always returning 400 for any evidence submission
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies multi-level dependency chains prevent submission when
+        intermediate not approved
+    """
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.commit()
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        description="Test",
+        points=100,
+        difficulty="easy",
+        status="published",
+        completion_days=7,
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Create dependency chain: A (no dep) → B (dep on A) → C (dep on B)
+    obj_a = Objective(
+        quest_id=quest.id,
+        title="Objective A",
+        description="First",
+        evidence_required=True,
+        evidence_type="text",
+        depends_on_id=None,
+        order=1,
+    )
+    db_session.add(obj_a)
+    await db_session.commit()
+    await db_session.refresh(obj_a)
+
+    obj_b = Objective(
+        quest_id=quest.id,
+        title="Objective B",
+        description="Second",
+        evidence_required=True,
+        evidence_type="text",
+        depends_on_id=obj_a.id,
+        order=2,
+    )
+    db_session.add(obj_b)
+    await db_session.commit()
+    await db_session.refresh(obj_b)
+
+    obj_c = Objective(
+        quest_id=quest.id,
+        title="Objective C",
+        description="Third",
+        evidence_required=True,
+        evidence_type="text",
+        depends_on_id=obj_b.id,
+        order=3,
+    )
+    db_session.add(obj_c)
+    await db_session.commit()
+    await db_session.refresh(obj_c)
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # A is approved, B is only submitted (not approved)
+    user_obj_a = UserObjective(
+        user_id=user.id,
+        objective_id=obj_a.id,
+        status="approved",
+    )
+    user_obj_b = UserObjective(
+        user_id=user.id,
+        objective_id=obj_b.id,
+        status="submitted",  # Not approved!
+    )
+    db_session.add_all([user_obj_a, user_obj_b])
+    await db_session.commit()
+
+    # Try to submit evidence for C when B is only submitted (not approved)
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/user/objectives/{obj_c.id}/submit",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"evidence": "My evidence for C"},
+    )
+
+    assert response.status_code == 400
+    assert "locked" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_submit_evidence_for_unlocked_objective_in_chain_succeeds(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test submitting evidence for objective in chain where all dependencies are approved.
+
+    Tests chain: A → B → C where both A and B are approved.
+    C should be unlocked and accept evidence.
+
+    What failure would this test catch?
+    - Method incorrectly returning locked when all dependencies are approved
+    - Evidence submission rejecting valid submissions due to false negative
+
+    What change would make this test pass incorrectly?
+    - Always returning 200 without checking dependencies
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies multi-level dependency chains allow submission when all approved
+    """
+    # Create user and GM
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    gm = User(
+        email="gm@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Game Master",
+        role="gm",
+    )
+    db_session.add_all([user, gm])
+    await db_session.commit()
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        description="Test",
+        points=100,
+        difficulty="easy",
+        status="published",
+        completion_days=7,
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Create dependency chain: A (no dep) → B (dep on A) → C (dep on B)
+    obj_a = Objective(
+        quest_id=quest.id,
+        title="Objective A",
+        description="First",
+        evidence_required=True,
+        evidence_type="text",
+        depends_on_id=None,
+        order=1,
+    )
+    db_session.add(obj_a)
+    await db_session.commit()
+    await db_session.refresh(obj_a)
+
+    obj_b = Objective(
+        quest_id=quest.id,
+        title="Objective B",
+        description="Second",
+        evidence_required=True,
+        evidence_type="text",
+        depends_on_id=obj_a.id,
+        order=2,
+    )
+    db_session.add(obj_b)
+    await db_session.commit()
+    await db_session.refresh(obj_b)
+
+    obj_c = Objective(
+        quest_id=quest.id,
+        title="Objective C",
+        description="Third",
+        evidence_required=True,
+        evidence_type="text",
+        depends_on_id=obj_b.id,
+        order=3,
+    )
+    db_session.add(obj_c)
+    await db_session.commit()
+    await db_session.refresh(obj_c)
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Both A and B are approved
+    user_obj_a = UserObjective(
+        user_id=user.id,
+        objective_id=obj_a.id,
+        status="approved",
+    )
+    user_obj_b = UserObjective(
+        user_id=user.id,
+        objective_id=obj_b.id,
+        status="approved",
+    )
+    db_session.add_all([user_obj_a, user_obj_b])
+    await db_session.commit()
+
+    # Submit evidence for C (should succeed - all dependencies approved)
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/user/objectives/{obj_c.id}/submit",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"evidence": "My evidence for C"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "submitted"
+    assert data["evidence"] == "My evidence for C"
+
+    # Verify UserObjective was created in database
+    result = await db_session.execute(
+        select(UserObjective).where(
+            UserObjective.user_id == user.id,
+            UserObjective.objective_id == obj_c.id,
+        )
+    )
+    user_obj_c = result.scalar_one_or_none()
+    assert user_obj_c is not None
+    assert user_obj_c.status == "submitted"
+    assert user_obj_c.evidence == "My evidence for C"
+    assert user_obj_c.submitted_at is not None
