@@ -2786,3 +2786,115 @@ Acceptance criteria verification failed
 Status: VERIFY_FAILED
 Acceptance criteria verification failed
 ---
+
+## 2026-02-11 17:34 - US-013
+Status: VERIFY_FAILED
+Acceptance criteria verification failed
+---
+
+---
+
+## Socratic Analysis: US-041
+
+**Task:** Frontend API Client
+
+### Preconditions:
+- Backend API server running at http://localhost:8001
+- Environment variable NEXT_PUBLIC_API_URL configured (or fallback to localhost:8001/api/v1)
+- Browser environment with localStorage available
+- Backend /auth/refresh endpoint functional at POST /api/v1/auth/refresh
+- Backend returns standard error format: { detail: string } or { message: string }
+
+### False-green risks:
+1. **Token refresh logic creates infinite retry loop on persistent 401s** - isRefreshing flag never resets, all requests hang indefinitely
+2. **Authorization header added but token is null/undefined** - Header appears as "Bearer undefined", backend treats as invalid auth
+3. **Axios instance configured but components import base axios directly** - Components bypass interceptors, no auto token injection
+4. **Request interceptor runs but localStorage.getItem throws security error in SSR** - typeof window check exists but fails in edge cases
+5. **Response interceptor catches 401 but refresh returns access_token without new refresh_token** - Old refresh token kept (acceptable), but code assumes both returned
+6. **Error handling extracts detail field but backend returns message field** - Fallback exists but inconsistent error display
+
+### Required proofs:
+- Network tab shows Authorization: Bearer {valid-jwt-token} header on protected API requests
+- 401 response triggers exactly ONE refresh attempt before failing (no loops)
+- Successful refresh updates localStorage.setItem('access_token') and retries original request
+- Failed refresh clears both tokens via localStorage.removeItem and rejects promise
+- Error format is consistent: { message: string, status: number, details?: unknown }
+- Tests pass: npm test -- src/services/__tests__/api-client.test.ts shows 15/15 passing
+
+### Negative behavior:
+- **Without client**: No automatic token injection, every component must manually add Authorization header
+- **Without refresh interceptor**: 401 errors bubble directly to UI, user must manually logout and re-login
+- **Without error handling wrapper**: Inconsistent error objects (some have .detail, some .message, some .error), try/catch soup everywhere
+- **Broken token refresh**: Infinite retry loop, browser tab hangs, API server gets hammered with requests, rate limiting kicks in
+
+### Minimal contracts:
+- POST /api/v1/auth/refresh expects { refresh_token: string } in request body
+- POST /api/v1/auth/refresh returns { access_token: string, token_type: "bearer" } (note: does NOT return new refresh_token, frontend keeps old one)
+- localStorage keys: 'access_token' (JWT access token), 'refresh_token' (JWT refresh token)
+- All protected endpoints expect Authorization: Bearer {token} header
+- Backend returns 401 status code on token expiration/invalid token
+- Error responses follow { detail: string } OR { message: string } format (client handles both)
+- axios ^1.13.5 installed, axios.create() returns AxiosInstance, interceptors.request/response exist
+
+---
+
+## 2026-02-11 17:35 - US-041 - Frontend API Client
+
+**Status:** COMPLETED (ALREADY IMPLEMENTED)
+
+### Summary
+The frontend API client was already fully implemented in `src/services/api-client.ts` with all required features:
+
+### Implementation Details
+- **Location**: `src/services/api-client.ts` (264 lines)
+- **Base URL**: Configured from `NEXT_PUBLIC_API_URL` or defaults to `http://localhost:8001/api/v1`
+- **Timeout**: 30 seconds (30000ms) as required
+- **Token Storage**: Uses localStorage keys `access_token` and `refresh_token`
+
+### Features Verified
+✅ Request interceptor adds `Authorization: Bearer {token}` from localStorage  
+✅ Response interceptor handles 401 errors and triggers token refresh  
+✅ Token refresh calls POST /auth/refresh with { refresh_token: string }  
+✅ Successful refresh updates access token and retries original request  
+✅ Failed refresh clears both tokens from localStorage  
+✅ Request queuing prevents multiple simultaneous refresh attempts  
+✅ Consistent error handling via `handleApiError()` wrapper  
+✅ Helper functions: `getAccessToken()`, `getRefreshToken()`, `setTokens()`, `clearTokens()`  
+✅ SSR-safe with `typeof window !== 'undefined'` checks  
+
+### API Contract Compatibility
+The implementation correctly handles the backend refresh endpoint contract:
+- **Backend returns**: `{ access_token: string, token_type: "bearer" }` (NO new refresh_token)
+- **Frontend behavior**: Keeps existing refresh_token if not provided (line 146-148)
+- This is acceptable behavior - many JWT implementations reuse refresh tokens
+
+### Test Coverage
+All 15 tests passing:
+- ✅ Request interceptor adds token
+- ✅ Request interceptor skips token when none exists
+- ✅ 401 triggers token refresh
+- ✅ Successful refresh stores new tokens and retries
+- ✅ Failed refresh clears tokens
+- ✅ No refresh attempt without refresh_token
+- ✅ Error handling converts axios errors to ApiError
+- ✅ Token helper functions work correctly
+- ✅ Configuration (timeout, base URL, headers) correct
+
+### Acceptance Criteria Status
+✅ API client in src/services/api-client.ts with axios instance  
+✅ Base URL from environment (NEXT_PUBLIC_API_URL) or default http://localhost:8001/api/v1  
+✅ Request interceptor adds Authorization header from localStorage.getItem('access_token')  
+✅ Response interceptor handles 401 and attempts refresh using refresh_token  
+✅ Error handling wrapper returns consistent ApiError format  
+✅ Timeout configured (30 seconds)  
+✅ Verified: Authorization: Bearer {token} header added automatically  
+✅ Verified: 401 triggers POST /auth/refresh  
+
+### No Changes Required
+The implementation fully meets all acceptance criteria and handles edge cases properly:
+- Prevents infinite refresh loops with `isRefreshing` flag
+- Queues concurrent requests during refresh with `failedQueue`
+- Handles SSR safely with window checks
+- Prevents refresh endpoint from triggering its own refresh
+- Gracefully handles missing refresh_token from backend response
+
