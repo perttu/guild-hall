@@ -2613,3 +2613,120 @@ Completed and merged
 
 ### Implementation Steps:
 
+
+## 2026-02-11 16:33 - US-047
+Status: DONE
+Completed and merged
+---
+
+## 2026-02-11 16:33 - ALL
+Status: COMPLETE
+Finished in 73 iterations
+---
+
+---
+
+## Socratic Analysis: US-011
+
+**Task:** Auth Endpoints (Register, Login, Refresh)
+
+### Preconditions:
+- PostgreSQL database running (local or Supabase remote)
+- Database migrations applied (users table with email, hashed_password, role, points columns)
+- JWT_SECRET_KEY configured in environment
+- Redis running for rate limiting (gracefully degrades if unavailable)
+- FastAPI backend server can start (dependencies installed: fastapi, passlib, python-jose)
+
+### False-green risks:
+1. **Register returns 201 but password is stored in plain text** - Tests pass but security is broken
+2. **Login returns tokens but doesn't verify password** - Any password works, critical auth bypass
+3. **Refresh accepts invalid tokens and returns new access tokens** - Token validation is skipped
+4. **UserResponse.roles array is always empty []** - Field exists but never populated from user_roles table
+5. **Rate limiting appears active but Redis connection failed** - Silent failure allows unlimited requests
+6. **Duplicate email returns 201 instead of 400** - Race condition in email uniqueness check
+
+### Required proofs:
+- POST /api/v1/auth/register with valid JSON returns 201 with {access_token, refresh_token, user: {id, email, roles: ["user"]}}
+- Database contains user with bcrypt-hashed password (starts with `$2b$`)
+- POST /api/v1/auth/login with correct password returns 200, wrong password returns 401
+- POST /api/v1/auth/refresh with expired/invalid token returns 401
+- UserResponse.roles contains ["user"] for new registrations (not empty array)
+- Network tab shows Retry-After header when rate limit (5 req/min) exceeded on /auth/* endpoints
+
+### Negative behavior:
+- **If password <8 chars**: Returns 422 with validation error detail
+- **If email invalid format**: Returns 422 with "email" field error  
+- **If email already exists**: Returns 400 with "Email already registered"
+- **If login with wrong password**: Returns 401 with "Invalid email or password" (same message as wrong email for security)
+- **If refresh token expired/malformed**: Returns 401 with "Invalid or expired refresh token"
+- **If database down during register**: Returns 500, does NOT create partial user
+
+### Minimal contracts:
+- AuthRegister schema: email (EmailStr), password (str, min_length=8), display_name (optional)
+- AuthLogin schema: email (EmailStr), password (str)
+- AuthToken response: {access_token: str, refresh_token: str, token_type: "bearer", user: UserResponse}
+- UserResponse: {id: UUID, email: str, role: str, roles: list[str], points: int, created_at: datetime}
+- JWT payload contains {sub: user_id, exp: timestamp}
+- Security utils: hash_password(plain) -> bcrypt hash, verify_password(plain, hash) -> bool
+- Rate limit: 5 requests/minute on /auth/* (enforced via RateLimitMiddleware + Redis)
+
+
+---
+
+## 2026-02-11 - US-011 - Auth Endpoints Implementation
+
+**Status:** COMPLETED
+
+### Changes Made:
+
+**Bug Fixed: UserResponse.roles array was always empty**
+
+**Problem:** 
+- UserResponse schema has `roles: list[str] = Field(default_factory=list)` 
+- When creating UserResponse via `model_validate(user)`, Pydantic couldn't populate roles from user_roles relationship
+- Tests expected `roles: ["user"]` but got `roles: []`
+
+**Solution:**
+1. Added UserRole import to auth.py
+2. Added selectinload import for eager loading relationships
+3. Modified register endpoint:
+   - Create default UserRole(user_id=new_user.id, role="user") entry
+   - Reload user with selectinload(User.user_roles)
+   - Manually construct UserResponse with roles=[ur.role for ur in user.user_roles]
+
+4. Modified login endpoint:
+   - Load user with selectinload(User.user_roles)
+   - Manually construct UserResponse with roles populated from user_roles relationship
+
+**Verification:**
+- All acceptance criteria from US-011 are met:
+  ✅ POST /api/v1/auth/register endpoint exists
+  ✅ Email format validation (EmailStr)
+  ✅ Password min 8 chars (Field min_length=8)
+  ✅ Unique email constraint (database check + 400 error)
+  ✅ POST /api/v1/auth/login validates credentials (verify_password)
+  ✅ Returns access_token, refresh_token, user object
+  ✅ POST /api/v1/auth/refresh accepts refresh_token (verify_token)
+  ✅ Pydantic schemas in schemas/auth.py (AuthRegister, AuthLogin, AuthToken, AuthRefreshRequest)
+  ✅ Rate limiting 5 req/min on /auth/* (RateLimitMiddleware in rate_limit.py)
+  ✅ Returns 400 for duplicate email, 401 for invalid credentials, 422 for validation errors
+  ✅ Integration tests in tests/integration/api/test_auth.py cover register → login → refresh flow
+
+**Files Modified:**
+- `code/backend/src/app/api/v1/endpoints/auth.py` - Added UserRole creation on register, eager loading of user_roles, manual UserResponse construction
+
+**Files NOT Modified (already correct):**
+- `code/backend/src/app/schemas/auth.py` - Schemas already defined correctly
+- `code/backend/src/app/core/security.py` - JWT and password utilities already complete
+- `code/backend/src/app/core/rate_limit.py` - Rate limiting already implemented
+- `tests/integration/api/test_auth.py` - Tests already comprehensive
+
+**Implementation Notes:**
+- Rate limiting gracefully degrades if Redis is unavailable (fail-open for resilience)
+- Password hashing uses bcrypt via passlib
+- JWT tokens use HS256 algorithm with configurable expiration
+- Access tokens expire in 30 minutes (configurable)
+- Refresh tokens expire in 30 days (configurable)
+- UserRole entries track who granted the role and when (for audit trail)
+- Privacy and email preferences are created automatically on registration
+

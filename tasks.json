@@ -136,7 +136,7 @@
       "title": "Auth Endpoints (Register, Login, Refresh)",
       "tier": 2,
       "status": "in_progress",
-      "attempts": 1,
+      "attempts": 2,
       "context": {
         "storyId": "US-011"
       },
@@ -149,7 +149,7 @@
       "kind": "story",
       "title": "Quest List Endpoint (Browse Quests)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "pending",
       "attempts": 1,
       "context": {
         "storyId": "US-012"
@@ -160,7 +160,7 @@
       "kind": "story",
       "title": "Quest Detail Endpoint",
       "tier": 2,
-      "status": "in_progress",
+      "status": "pending",
       "attempts": 1,
       "context": {
         "storyId": "US-013"
@@ -520,7 +520,7 @@
       "kind": "story",
       "title": "Frontend API Client",
       "tier": 2,
-      "status": "in_progress",
+      "status": "pending",
       "attempts": 1,
       "context": {
         "storyId": "US-041"
@@ -602,7 +602,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-047"
+        "storyId": "US-047",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
