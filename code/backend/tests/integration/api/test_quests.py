@@ -1006,3 +1006,470 @@ async def test_submit_evidence_for_unlocked_objective_in_chain_succeeds(
     assert user_obj_c.status == "submitted"
     assert user_obj_c.evidence == "My evidence for C"
     assert user_obj_c.submitted_at is not None
+
+
+@pytest.mark.asyncio
+async def test_complete_quest_success(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test completing a quest successfully awards points and creates notification.
+
+    What failure would this test catch?
+    - Quest completion endpoint not checking all objectives
+    - Points not being awarded to user
+    - Notification not being created
+    - UserQuest status not updated to 'completed'
+
+    What change would make this test pass incorrectly?
+    - Always returning 200 without checking objectives or awarding points
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies quest completion awards points, updates status, creates notification
+    """
+    # Create user with initial points
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+        points=50,  # Initial points
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create quest worth 100 points
+    quest = Quest(
+        title="Test Quest",
+        description="Complete this quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+        completion_days=7,
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Create objective with evidence required
+    obj = Objective(
+        quest_id=quest.id,
+        title="Complete objective",
+        evidence_required=True,
+        evidence_type="text",
+        order=1,
+    )
+    db_session.add(obj)
+    await db_session.flush()
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+
+    # Objective is approved (completed)
+    user_obj = UserObjective(
+        user_id=user.id,
+        objective_id=obj.id,
+        status="approved",
+        evidence="My evidence",
+        submitted_at=datetime.now(UTC),
+    )
+    db_session.add(user_obj)
+    await db_session.commit()
+
+    # Complete quest
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/user/quests/{quest.id}/complete",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify response structure
+    assert "user_quest" in data
+    assert "points_earned" in data
+    assert "achievements_unlocked" in data
+
+    # Verify UserQuest status
+    assert data["user_quest"]["status"] == "completed"
+    assert data["user_quest"]["quest_id"] == str(quest.id)
+
+    # Verify points earned
+    assert data["points_earned"] == 100
+
+    # Verify achievements (empty list for now since service is stub)
+    assert isinstance(data["achievements_unlocked"], list)
+
+    # Verify UserQuest updated in database
+    await db_session.refresh(user_quest)
+    assert user_quest.status == "completed"
+    assert user_quest.completed_at is not None
+
+    # Verify user points increased
+    await db_session.refresh(user)
+    assert user.points == 150  # 50 initial + 100 from quest
+
+    # Verify notification created
+    notification_query = select(Notification).where(
+        Notification.user_id == user.id,
+        Notification.type == "quest_completed",
+        Notification.reference_id == quest.id,
+    )
+    notif_result = await db_session.execute(notification_query)
+    notification = notif_result.scalar_one_or_none()
+
+    assert notification is not None
+    assert "completed the quest" in notification.message.lower()
+    assert "100 points" in notification.message
+
+
+@pytest.mark.asyncio
+async def test_complete_quest_with_incomplete_objectives_returns_400(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test completing quest with incomplete objectives returns 400.
+
+    What failure would this test catch?
+    - Endpoint not validating all objectives are approved
+    - Endpoint allowing completion with only submitted (not approved) objectives
+
+    What change would make this test pass incorrectly?
+    - Always returning 400 for any completion attempt
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies incomplete objectives prevent quest completion
+    """
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+        completion_days=7,
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Create two objectives with evidence required
+    obj1 = Objective(
+        quest_id=quest.id,
+        title="Objective 1",
+        evidence_required=True,
+        evidence_type="text",
+        order=1,
+    )
+    obj2 = Objective(
+        quest_id=quest.id,
+        title="Objective 2",
+        evidence_required=True,
+        evidence_type="text",
+        order=2,
+    )
+    db_session.add_all([obj1, obj2])
+    await db_session.flush()
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+
+    # Only first objective is approved, second is only submitted
+    user_obj1 = UserObjective(
+        user_id=user.id,
+        objective_id=obj1.id,
+        status="approved",
+    )
+    user_obj2 = UserObjective(
+        user_id=user.id,
+        objective_id=obj2.id,
+        status="submitted",  # Not approved!
+    )
+    db_session.add_all([user_obj1, user_obj2])
+    await db_session.commit()
+
+    # Try to complete quest
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/user/quests/{quest.id}/complete",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+    assert "not all required objectives" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_complete_quest_not_accepted_returns_404(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test completing quest that wasn't accepted returns 404.
+
+    What failure would this test catch?
+    - Endpoint allowing completion without accepting quest first
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies quest must be accepted before completion
+    """
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Try to complete without accepting
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/user/quests/{quest.id}/complete",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
+    assert "not found for user" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_complete_quest_already_completed_returns_400(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test completing already-completed quest returns 400 (idempotency).
+
+    What failure would this test catch?
+    - Double-awarding points on repeated completion calls
+    - Not checking if quest is already completed
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies idempotency of completion endpoint
+    """
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+        points=150,  # Already has points from previous completion
+    )
+    db_session.add(user)
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Quest already completed
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="completed",
+        accepted_at=datetime.now(UTC) - timedelta(days=2),
+        completed_at=datetime.now(UTC) - timedelta(days=1),
+        deadline=datetime.now(UTC) + timedelta(days=5),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Try to complete again
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/user/quests/{quest.id}/complete",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+    assert "already completed" in response.json()["detail"].lower()
+
+    # Verify points not double-awarded
+    await db_session.refresh(user)
+    assert user.points == 150  # Still 150, not 250
+
+
+@pytest.mark.asyncio
+async def test_complete_abandoned_quest_returns_400(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test completing abandoned quest returns 400.
+
+    What failure would this test catch?
+    - Allowing completion of abandoned quests
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies abandoned quests cannot be completed
+    """
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Quest abandoned
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="abandoned",
+        accepted_at=datetime.now(UTC) - timedelta(days=2),
+        abandoned_at=datetime.now(UTC) - timedelta(days=1),
+        deadline=datetime.now(UTC) + timedelta(days=5),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Try to complete
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/user/quests/{quest.id}/complete",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+    assert "abandoned" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_complete_quest_without_auth_returns_401(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test completing quest without authentication returns 401."""
+    # Create quest
+    quest = Quest(
+        title="Test Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Try to complete without auth
+    response = await async_client.post(f"/api/v1/user/quests/{quest.id}/complete")
+
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_complete_quest_with_no_evidence_required_objectives(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test completing quest where objectives don't require evidence.
+
+    What failure would this test catch?
+    - Incorrectly requiring approval for objectives that don't need evidence
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies quests without evidence requirements can be completed
+    """
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+        points=0,
+    )
+    db_session.add(user)
+
+    # Create quest
+    quest = Quest(
+        title="Simple Quest",
+        points=50,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Create objective with NO evidence required
+    obj = Objective(
+        quest_id=quest.id,
+        title="Read instructions",
+        evidence_required=False,
+        evidence_type="none",
+        order=1,
+    )
+    db_session.add(obj)
+    await db_session.flush()
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Complete quest (should succeed without any UserObjective records)
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/user/quests/{quest.id}/complete",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify completion
+    assert data["user_quest"]["status"] == "completed"
+    assert data["points_earned"] == 50
+
+    # Verify points awarded
+    await db_session.refresh(user)
+    assert user.points == 50

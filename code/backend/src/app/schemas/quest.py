@@ -214,3 +214,34 @@ class UserObjectiveResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class AchievementResponse(BaseModel):
+    """Response schema for Achievement."""
+
+    id: UUID = Field(..., description="Achievement UUID")
+    name: str = Field(..., description="Achievement name")
+    description: str | None = Field(None, description="Achievement description")
+    badge_id: str | None = Field(None, description="Badge icon identifier")
+    rarity: str = Field(..., description="Achievement rarity level")
+    points: int = Field(..., description="Points awarded for achievement")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class QuestCompletionResponse(BaseModel):
+    """Response schema for quest completion endpoint."""
+
+    user_quest: UserQuestResponse = Field(..., description="Completed UserQuest record")
+    points_earned: int = Field(..., description="Points awarded for quest completion")
+    achievements_unlocked: list[AchievementResponse] = Field(
+        ..., description="Achievements unlocked by completing this quest"
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True

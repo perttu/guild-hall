@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user, get_current_user_optional, get_db
 from app.schemas.quest import (
+    AchievementResponse,
+    QuestCompletionResponse,
     QuestDetailResponse,
     QuestListResponse,
     QuestResponse,
@@ -225,4 +227,94 @@ async def accept_quest(
         accepted_at=user_quest.accepted_at,
         deadline=user_quest.deadline,
         quest=quest_detail,
+    )
+
+
+@router.post(
+    "/{quest_id}/complete",
+    response_model=QuestCompletionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Complete a quest",
+    responses={
+        200: {"description": "Quest completed successfully"},
+        400: {
+            "description": "Quest not completable (already done, abandoned, or objectives incomplete)"
+        },
+        404: {"description": "Quest not found or not accepted by user"},
+    },
+)
+async def complete_quest(
+    quest_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> QuestCompletionResponse:
+    """
+    Complete a quest after validating all objectives are done.
+
+    Business Rules:
+    - All objectives with evidence_required=true must have status='approved'
+    - Quest must be accepted by user (UserQuest exists)
+    - Quest cannot already be completed or abandoned
+    - Awards quest.points to user (atomic increment)
+    - Checks for newly unlocked achievements
+    - Creates completion notification
+
+    Returns:
+    - Completed UserQuest with embedded quest details
+    - Points earned from this quest
+    - List of achievements unlocked (empty list if none)
+
+    Raises:
+    - 404 Not Found: Quest not found or user hasn't accepted it
+    - 400 Bad Request: Quest already completed, abandoned, or objectives incomplete
+    """
+    service = QuestService(db)
+    user_quest, points_earned, achievements = await service.complete_quest(
+        user_id, quest_id
+    )
+
+    # Load quest with related data for response
+    quest = await service.get_quest_by_id(quest_id, user_id)
+
+    # Sort objectives by order
+    sorted_objectives = sorted(quest.objectives, key=lambda obj: obj.order)
+
+    quest_dict = {
+        "id": quest.id,
+        "title": quest.title,
+        "description": quest.description,
+        "points": quest.points,
+        "difficulty": quest.difficulty,
+        "status": quest.status,
+        "category": quest.category,
+        "objectives": sorted_objectives,
+        "acceptance_deadline": quest.acceptance_deadline,
+        "completion_days": quest.completion_days,
+    }
+
+    quest_detail = QuestDetailResponse.model_validate(quest_dict)
+
+    # Build UserQuestResponse
+    # completed_at is set by complete_quest, so it's not None
+    assert user_quest.completed_at is not None
+    assert user_quest.deadline is not None
+
+    user_quest_response = UserQuestResponse(
+        user_id=user_quest.user_id,
+        quest_id=user_quest.quest_id,
+        status=user_quest.status,
+        accepted_at=user_quest.accepted_at,
+        deadline=user_quest.deadline,
+        quest=quest_detail,
+    )
+
+    # Build achievement responses
+    achievement_responses = [
+        AchievementResponse.model_validate(achievement) for achievement in achievements
+    ]
+
+    return QuestCompletionResponse(
+        user_quest=user_quest_response,
+        points_earned=points_earned,
+        achievements_unlocked=achievement_responses,
     )

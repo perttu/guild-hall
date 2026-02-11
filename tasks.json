@@ -239,7 +239,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-019"
+        "storyId": "US-019",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -247,11 +249,14 @@
       "kind": "story",
       "title": "Quest Completion Endpoint",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-020"
-      }
+      },
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error:         - Draft quests: Only accessible to GM users (raises 403 otherwise)",
+      "reviewSkippedAt": "2026-02-11T08:48:17Z"
     },
     {
       "id": "US-021",

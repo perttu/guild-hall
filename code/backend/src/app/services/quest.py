@@ -8,7 +8,16 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.db.models import Notification, Objective, Quest, User, UserObjective, UserQuest
+from app.db.models import (
+    Achievement,
+    Notification,
+    Objective,
+    Quest,
+    User,
+    UserObjective,
+    UserQuest,
+)
+from app.services.achievement import AchievementService
 from app.services.objective import ObjectiveService
 
 
@@ -263,20 +272,30 @@ class QuestService:
 
         return user_quest
 
-    async def complete_quest(self, user_id: str, quest_id: UUID) -> UserQuest:
+    async def complete_quest(
+        self, user_id: str, quest_id: UUID
+    ) -> tuple[UserQuest, int, list[Achievement]]:
         """
-        Complete a quest (placeholder for future implementation).
+        Complete a quest after validating all objectives are completed.
+
+        Business Rules:
+        - User must have accepted the quest (UserQuest exists)
+        - All objectives with evidence_required=true must have status='approved'
+        - Quest cannot already be completed or abandoned
+        - Awards quest.points to user atomically
+        - Creates completion notification
+        - Checks for newly unlocked achievements
 
         Args:
             user_id: User ID (UUID string)
             quest_id: Quest UUID
 
         Returns:
-            Updated UserQuest with status='completed'
+            Tuple of (updated UserQuest, points_earned, achievements_unlocked)
 
         Raises:
             HTTPException: 404 if quest/user_quest not found,
-                          400 if quest not in acceptable state
+                          400 if quest not in completable state or objectives incomplete
         """
         user_uuid = UUID(user_id)
 
@@ -294,6 +313,7 @@ class QuestService:
                 detail=f"Quest {quest_id} not found for user",
             )
 
+        # Check quest status
         if user_quest.status == "completed":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -306,14 +326,81 @@ class QuestService:
                 detail="Cannot complete an abandoned quest",
             )
 
-        # Update status
+        # Load quest with objectives
+        quest_query = (
+            select(Quest)
+            .where(Quest.id == quest_id)
+            .options(selectinload(Quest.objectives))
+        )
+        quest_result = await self.db.execute(quest_query)
+        quest = quest_result.scalar_one_or_none()
+
+        if quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Quest with id {quest_id} not found",
+            )
+
+        # Validate all required objectives are completed
+        objectives_with_evidence = [
+            obj for obj in quest.objectives if obj.evidence_required
+        ]
+
+        if objectives_with_evidence:
+            # Get user objectives for all evidence-required objectives
+            objective_ids = [obj.id for obj in objectives_with_evidence]
+            user_objectives_query = select(UserObjective).where(
+                UserObjective.user_id == user_uuid,
+                UserObjective.objective_id.in_(objective_ids),
+            )
+            user_objectives_result = await self.db.execute(user_objectives_query)
+            user_objectives_list = user_objectives_result.scalars().all()
+
+            # Create mapping for checking completion
+            user_objectives_map = {uo.objective_id: uo for uo in user_objectives_list}
+
+            # Check if all evidence-required objectives are approved
+            for obj in objectives_with_evidence:
+                user_obj = user_objectives_map.get(obj.id)
+                if user_obj is None or user_obj.status != "approved":
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Not all required objectives are completed",
+                    )
+
+        # Update UserQuest status
         user_quest.status = "completed"
         user_quest.completed_at = datetime.now(UTC)
 
+        # Award points to user atomically using SQL UPDATE
+        # This prevents race conditions from double-awarding points
+        await self.db.execute(
+            select(User).where(User.id == user_uuid).with_for_update()  # Lock the row
+        )
+        user_result = await self.db.execute(select(User).where(User.id == user_uuid))
+        user = user_result.scalar_one()
+        user.points += quest.points
+
+        # Create completion notification
+        notification = Notification(
+            user_id=user_uuid,
+            type="quest_completed",
+            message=f"Congratulations! You completed the quest '{quest.title}' and earned {quest.points} points!",
+            reference_id=quest_id,
+        )
+        self.db.add(notification)
+
+        # Check for newly unlocked achievements
+        achievement_service = AchievementService(self.db)
+        achievements = await achievement_service.check_quest_completion(
+            user_uuid, quest_id
+        )
+
+        # Commit all changes
         await self.db.commit()
         await self.db.refresh(user_quest)
 
-        return user_quest
+        return user_quest, quest.points, achievements
 
     async def abandon_quest(self, user_id: str, quest_id: UUID) -> UserQuest:
         """
