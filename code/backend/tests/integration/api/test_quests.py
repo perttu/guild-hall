@@ -20,6 +20,505 @@ from app.db.models import (
 
 
 @pytest.mark.asyncio
+async def test_list_published_quests_success(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test listing published quests returns paginated results with correct structure.
+
+    What failure would this test catch?
+    - Endpoint returning draft/archived quests when it should only return published
+    - Missing pagination metadata (total, limit, offset)
+    - Missing objectives_count in response items
+    - Category not included or incorrectly nested
+
+    What change would make this test pass incorrectly?
+    - Hardcoding response with fake data instead of querying database
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies published quests are returned with complete structure including
+      pagination metadata and objectives_count
+    """
+    # Create category
+    category = Category(name="Backend Development", icon="code")
+    db_session.add(category)
+    await db_session.flush()
+
+    # Create published quests
+    quest1 = Quest(
+        title="Build REST API",
+        description="Learn FastAPI fundamentals",
+        points=100,
+        difficulty="medium",
+        status="published",
+        category_id=category.id,
+        completion_days=7,
+    )
+    quest2 = Quest(
+        title="Database Design",
+        description="Master SQL and ORMs",
+        points=150,
+        difficulty="hard",
+        status="published",
+        category_id=category.id,
+        completion_days=14,
+    )
+    # Create draft quest (should NOT appear in results)
+    quest_draft = Quest(
+        title="Draft Quest",
+        description="This is a draft",
+        points=50,
+        difficulty="easy",
+        status="draft",
+        category_id=category.id,
+    )
+    db_session.add_all([quest1, quest2, quest_draft])
+    await db_session.flush()
+
+    # Create objectives for quest1
+    obj1 = Objective(
+        quest_id=quest1.id,
+        title="Setup project",
+        evidence_required=False,
+        evidence_type="none",
+        order=1,
+    )
+    obj2 = Objective(
+        quest_id=quest1.id,
+        title="Create endpoints",
+        evidence_required=True,
+        evidence_type="text",
+        order=2,
+    )
+    db_session.add_all([obj1, obj2])
+    await db_session.commit()
+
+    # Request quest list
+    response = await async_client.get("/api/v1/quests")
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify pagination structure
+    assert "items" in data
+    assert "total" in data
+    assert "limit" in data
+    assert "offset" in data
+    assert data["limit"] == 20  # Default limit
+    assert data["offset"] == 0  # Default offset
+    assert data["total"] == 2  # Only published quests
+
+    # Verify only published quests returned
+    assert len(data["items"]) == 2
+    quest_titles = {item["title"] for item in data["items"]}
+    assert "Build REST API" in quest_titles
+    assert "Database Design" in quest_titles
+    assert "Draft Quest" not in quest_titles  # Draft excluded
+
+    # Verify quest structure
+    quest_item = next(
+        item for item in data["items"] if item["title"] == "Build REST API"
+    )
+    assert "id" in quest_item
+    assert quest_item["title"] == "Build REST API"
+    assert quest_item["description"] == "Learn FastAPI fundamentals"
+    assert quest_item["points"] == 100
+    assert quest_item["difficulty"] == "medium"
+    assert quest_item["completion_days"] == 7
+
+    # Verify category included
+    assert quest_item["category"] is not None
+    assert quest_item["category"]["name"] == "Backend Development"
+    assert quest_item["category"]["icon"] == "code"
+
+    # Verify objectives_count
+    assert quest_item["objectives_count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_list_quests_filter_by_category(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test filtering quests by category_id returns only quests in that category.
+
+    What failure would this test catch?
+    - Category filter not applied, returning all quests
+    - Category filter using wrong column or join
+
+    What change would make this test pass incorrectly?
+    - Always returning empty array regardless of filter
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies category filter returns ONLY matching quests, excluding others
+    """
+    # Create two categories
+    cat1 = Category(name="Python", icon="python")
+    cat2 = Category(name="JavaScript", icon="js")
+    db_session.add_all([cat1, cat2])
+    await db_session.flush()
+
+    # Create quests in different categories
+    quest_python = Quest(
+        title="Python Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+        category_id=cat1.id,
+    )
+    quest_js = Quest(
+        title="JS Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+        category_id=cat2.id,
+    )
+    db_session.add_all([quest_python, quest_js])
+    await db_session.commit()
+
+    # Filter by cat1
+    response = await async_client.get(f"/api/v1/quests?category_id={cat1.id}")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 1
+    assert len(data["items"]) == 1
+    assert data["items"][0]["title"] == "Python Quest"
+    assert data["items"][0]["category"]["name"] == "Python"
+
+
+@pytest.mark.asyncio
+async def test_list_quests_filter_by_difficulty(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test filtering quests by difficulty returns only matching difficulty level.
+
+    What failure would this test catch?
+    - Difficulty filter not applied
+    - Case-sensitive comparison failing for valid input
+
+    What change would make this test pass incorrectly?
+    - Hardcoding response for specific difficulty
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies difficulty filter excludes non-matching quests
+    """
+    # Create quests with different difficulties
+    quest_easy = Quest(
+        title="Easy Quest", points=50, difficulty="easy", status="published"
+    )
+    quest_medium = Quest(
+        title="Medium Quest", points=100, difficulty="medium", status="published"
+    )
+    quest_hard = Quest(
+        title="Hard Quest", points=200, difficulty="hard", status="published"
+    )
+    db_session.add_all([quest_easy, quest_medium, quest_hard])
+    await db_session.commit()
+
+    # Filter by easy
+    response = await async_client.get("/api/v1/quests?difficulty=easy")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 1
+    assert len(data["items"]) == 1
+    assert data["items"][0]["difficulty"] == "easy"
+    assert data["items"][0]["title"] == "Easy Quest"
+
+
+@pytest.mark.asyncio
+async def test_list_quests_search_by_title(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test search parameter filters by title (case-insensitive).
+
+    What failure would this test catch?
+    - Search using = instead of ILIKE (case-sensitive)
+    - Search not applied to title field
+    - Search only matching description, not title
+
+    What change would make this test pass incorrectly?
+    - Always returning all quests regardless of search term
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies case-insensitive title search returns matching quests only
+    """
+    # Create quests with distinct titles
+    quest1 = Quest(
+        title="Python Advanced Tutorial",
+        description="Other content",
+        points=100,
+        difficulty="medium",
+        status="published",
+    )
+    quest2 = Quest(
+        title="JavaScript Basics",
+        description="Learn JS",
+        points=50,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add_all([quest1, quest2])
+    await db_session.commit()
+
+    # Search for "python" (case-insensitive)
+    response = await async_client.get("/api/v1/quests?search=python")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 1
+    assert len(data["items"]) == 1
+    assert "Python" in data["items"][0]["title"]
+
+
+@pytest.mark.asyncio
+async def test_list_quests_search_by_description(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test search parameter filters by description (case-insensitive).
+
+    What failure would this test catch?
+    - Search not applied to description field
+    - Search only checking title, not description
+
+    What change would make this test pass incorrectly?
+    - Matching on title instead of description
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies search matches description field when title doesn't match
+    """
+    # Create quests where search term is ONLY in description
+    quest1 = Quest(
+        title="Backend Course",
+        description="Learn Python and FastAPI",
+        points=100,
+        difficulty="medium",
+        status="published",
+    )
+    quest2 = Quest(
+        title="Frontend Course",
+        description="React and TypeScript",
+        points=100,
+        difficulty="medium",
+        status="published",
+    )
+    db_session.add_all([quest1, quest2])
+    await db_session.commit()
+
+    # Search for "FastAPI" which is only in description
+    response = await async_client.get("/api/v1/quests?search=FastAPI")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 1
+    assert data["items"][0]["title"] == "Backend Course"
+    assert "FastAPI" in data["items"][0]["description"]
+
+
+@pytest.mark.asyncio
+async def test_list_quests_pagination_limit(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test limit parameter controls number of items returned.
+
+    What failure would this test catch?
+    - Limit parameter not applied to SQL query
+    - Returning all quests regardless of limit
+
+    What change would make this test pass incorrectly?
+    - Slicing response array after fetching all from DB
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies limit restricts results to specified count
+    """
+    # Create 5 quests
+    quests = [
+        Quest(
+            title=f"Quest {i}",
+            points=100,
+            difficulty="easy",
+            status="published",
+        )
+        for i in range(5)
+    ]
+    db_session.add_all(quests)
+    await db_session.commit()
+
+    # Request with limit=2
+    response = await async_client.get("/api/v1/quests?limit=2")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 5  # Total count unaffected by limit
+    assert data["limit"] == 2
+    assert len(data["items"]) == 2  # Only 2 items returned
+
+
+@pytest.mark.asyncio
+async def test_list_quests_pagination_offset(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test offset parameter skips specified number of items.
+
+    What failure would this test catch?
+    - Offset parameter not applied to SQL query
+    - Returning same items regardless of offset value
+
+    What change would make this test pass incorrectly?
+    - Always returning empty array for offset > 0
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies offset=N returns different quests than offset=0
+    """
+    # Create 5 quests with distinct titles
+    quests = [
+        Quest(
+            title=f"Quest {i}",
+            points=100,
+            difficulty="easy",
+            status="published",
+        )
+        for i in range(5)
+    ]
+    db_session.add_all(quests)
+    await db_session.commit()
+
+    # First page (offset=0, limit=2)
+    response1 = await async_client.get("/api/v1/quests?limit=2&offset=0")
+    data1 = response1.json()
+    first_page_ids = {item["id"] for item in data1["items"]}
+
+    # Second page (offset=2, limit=2)
+    response2 = await async_client.get("/api/v1/quests?limit=2&offset=2")
+    data2 = response2.json()
+    second_page_ids = {item["id"] for item in data2["items"]}
+
+    assert response2.status_code == 200
+    assert data2["offset"] == 2
+    assert len(data2["items"]) == 2
+
+    # Verify different items returned
+    assert first_page_ids.isdisjoint(second_page_ids)
+
+
+@pytest.mark.asyncio
+async def test_list_quests_invalid_difficulty_returns_422(
+    async_client: AsyncClient,
+) -> None:
+    """
+    Test invalid difficulty value returns 422 validation error.
+
+    What failure would this test catch?
+    - Missing pattern validation on difficulty parameter
+    - Accepting arbitrary difficulty values
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies input validation rejects invalid enum values
+    """
+    response = await async_client.get("/api/v1/quests?difficulty=invalid")
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_list_quests_invalid_uuid_returns_422(
+    async_client: AsyncClient,
+) -> None:
+    """
+    Test invalid UUID format for category_id returns 422 validation error.
+
+    What failure would this test catch?
+    - Missing UUID validation on category_id parameter
+    - Accepting non-UUID strings that cause DB errors
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies UUID format validation at API layer
+    """
+    response = await async_client.get("/api/v1/quests?category_id=not-a-uuid")
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_list_quests_empty_result_returns_empty_array(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test querying when no published quests exist returns empty array, not error.
+
+    What failure would this test catch?
+    - Returning 404 instead of empty array
+    - Null response instead of empty items array
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies graceful handling of empty result set
+    """
+    # No quests created, database is empty
+    response = await async_client.get("/api/v1/quests")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["items"] == []
+    assert data["total"] == 0
+    assert data["limit"] == 20
+    assert data["offset"] == 0
+
+
+@pytest.mark.asyncio
+async def test_list_quests_objectives_count_accuracy(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """
+    Test objectives_count accurately reflects number of objectives per quest.
+
+    What failure would this test catch?
+    - Objectives count query returning wrong count
+    - Counting objectives from wrong quest_id
+    - Not grouping by quest_id properly
+
+    What change would make this test pass incorrectly?
+    - Hardcoding objectives_count=0 for all quests
+
+    Does this test assert behavior, not just presence?
+    - Yes: Verifies objectives_count matches actual objective rows in DB
+    """
+    # Create quest with 3 objectives
+    quest = Quest(
+        title="Test Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Create 3 objectives
+    objectives = [
+        Objective(
+            quest_id=quest.id,
+            title=f"Objective {i}",
+            evidence_required=False,
+            evidence_type="none",
+            order=i,
+        )
+        for i in range(1, 4)
+    ]
+    db_session.add_all(objectives)
+    await db_session.commit()
+
+    response = await async_client.get("/api/v1/quests")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["items"]) == 1
+    assert data["items"][0]["objectives_count"] == 3
+
+
+@pytest.mark.asyncio
 async def test_get_published_quest_without_auth_success(
     async_client: AsyncClient, db_session: AsyncSession
 ) -> None:

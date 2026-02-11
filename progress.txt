@@ -2730,3 +2730,54 @@ Finished in 73 iterations
 - UserRole entries track who granted the role and when (for audit trail)
 - Privacy and email preferences are created automatically on registration
 
+
+## 2026-02-11 17:26 - US-011
+Status: VERIFY_FAILED
+Acceptance criteria verification failed
+---
+
+---
+
+## Socratic Analysis: US-012
+
+**Task:** Quest List Endpoint (Browse Quests)
+
+### Preconditions:
+- Backend API server running on localhost:8001
+- Remote Supabase database connected and accessible
+- Database contains published quests with categories
+- No authentication required (endpoint is public)
+- Quest table has rows with status='published'
+- Category table populated
+- Objective table populated with quest_id foreign keys
+
+### False-green risks:
+1. **API returns 200 but with empty items array when published quests exist in DB** - Query filter incorrectly excludes all quests
+2. **API returns quests but objectives_count is always 0 despite objectives existing** - Objectives count query not joining properly
+3. **Search parameter appears to work but only matches exact case** - Using = instead of ILIKE, defeating case-insensitive requirement
+4. **Category filter returns all quests regardless of category_id** - WHERE clause not applied or using wrong column
+5. **Pagination returns same first 20 items regardless of offset** - offset parameter not passed to SQL query
+
+### Required proofs:
+- curl http://localhost:8001/api/v1/quests returns HTTP 200 with JSON {items: [...], total: N, limit: 20, offset: 0}
+- Response items array contains quest objects with all required fields (id, title, description, points, difficulty, category, objectives_count)
+- Filter verification: GET /api/v1/quests?category_id={uuid} returns ONLY quests with that category_id
+- Search verification: GET /api/v1/quests?search=python returns quests where title OR description contains 'python' (case-insensitive)
+- Difficulty filter: GET /api/v1/quests?difficulty=easy returns ONLY quests with difficulty='easy'
+- Pagination: GET /api/v1/quests?offset=20 returns different quests than offset=0
+
+### Negative behavior:
+- **If no published quests exist**: Returns {items: [], total: 0, limit: 20, offset: 0} (not 404)
+- **If invalid UUID in category_id**: Returns 422 Validation Error
+- **If invalid difficulty value**: Returns 422 Validation Error (pattern constraint)
+- **If search matches no quests**: Returns {items: [], total: 0, ...} (not error)
+- **If limit exceeds 100**: Returns 422 Validation Error (validation constraint)
+
+### Minimal contracts:
+- Quest model has fields: id (UUID), title, description, points, difficulty, status, category_id, acceptance_deadline, completion_days
+- Category model has fields: id (UUID), name, icon
+- Objective model has field: quest_id (UUID foreign key)
+- QuestListResponse schema: {items: QuestResponse[], total: int, limit: int, offset: int}
+- QuestResponse schema: {id, title, description, points, difficulty, category: CategoryResponse | null, objectives_count, acceptance_deadline, completion_days}
+- GET /api/v1/quests endpoint registered in FastAPI router with prefix /api/v1
+- SQLAlchemy AsyncSession available via get_db dependency
