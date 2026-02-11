@@ -392,14 +392,11 @@
       "kind": "story",
       "title": "GM Quest Management (Edit, Publish, Archive)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-031"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770805102-22961"
-      ]
+      }
     },
     {
       "id": "US-032",
