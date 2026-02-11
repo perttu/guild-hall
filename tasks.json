@@ -437,10 +437,7 @@
         "storyId": "US-034",
         "noopFixCount": 0,
         "reviewFailures": []
-      },
-      "needsReview": true,
-      "reviewSkippedReason": "codex: Auth error:             status_code=status.HTTP_403_FORBIDDEN,",
-      "reviewSkippedAt": "2026-02-11T11:29:31Z"
+      }
     },
     {
       "id": "US-035",
