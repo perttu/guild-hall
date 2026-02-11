@@ -2,14 +2,14 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.dependencies import get_db
-from app.db.models import Objective, Quest
-from app.schemas.quest import QuestListResponse, QuestResponse
+from app.core.dependencies import get_current_user_optional, get_db
+from app.db.models import Objective, Quest, User
+from app.schemas.quest import QuestDetailResponse, QuestListResponse, QuestResponse
 
 router = APIRouter()
 
@@ -134,3 +134,92 @@ async def list_quests(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get(
+    "/{quest_id}",
+    response_model=QuestDetailResponse,
+    summary="Get quest details",
+    responses={
+        200: {"description": "Quest details with objectives"},
+        403: {"description": "Draft quest access denied (requires GM role)"},
+        404: {"description": "Quest not found"},
+    },
+)
+async def get_quest_detail(
+    quest_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user_id: str | None = Depends(get_current_user_optional),
+) -> QuestDetailResponse:
+    """
+    Get complete quest details including objectives and category.
+
+    Authorization:
+    - Published quests: Public access (no authentication required)
+    - Draft quests: Only accessible to GM users (returns 403 otherwise)
+
+    Returns:
+    - Quest with all fields
+    - Full list of objectives with dependencies
+    - Category information
+
+    Raises:
+    - 404 Not Found: Quest does not exist
+    - 403 Forbidden: Draft quest accessed by non-GM user
+    """
+    # Query quest with category and objectives
+    query = (
+        select(Quest)
+        .where(Quest.id == quest_id)
+        .options(
+            selectinload(Quest.category),
+            selectinload(Quest.objectives),
+        )
+    )
+
+    result = await db.execute(query)
+    quest = result.scalar_one_or_none()
+
+    if quest is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Quest with id {quest_id} not found",
+        )
+
+    # Check authorization for draft quests
+    if quest.status == "draft":
+        # If no user authenticated, deny access
+        if user_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Draft quests are only accessible to GM users",
+            )
+
+        # Load user to check role
+        user_result = await db.execute(select(User).where(User.id == user_id))
+        user = user_result.scalar_one_or_none()
+
+        if user is None or user.role != "gm":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Draft quests are only accessible to GM users",
+            )
+
+    # Sort objectives by order and convert to response schema
+    sorted_objectives = sorted(quest.objectives, key=lambda obj: obj.order)
+
+    # Build response with proper schema validation
+    quest_dict = {
+        "id": quest.id,
+        "title": quest.title,
+        "description": quest.description,
+        "points": quest.points,
+        "difficulty": quest.difficulty,
+        "status": quest.status,
+        "category": quest.category,
+        "objectives": sorted_objectives,
+        "acceptance_deadline": quest.acceptance_deadline,
+        "completion_days": quest.completion_days,
+    }
+
+    return QuestDetailResponse.model_validate(quest_dict)

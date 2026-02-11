@@ -163,6 +163,31 @@ async def test_user(db_session: AsyncSession) -> User:
 
 
 @pytest_asyncio.fixture
+async def test_gm_user(db_session: AsyncSession) -> User:
+    """
+    Factory fixture creating GM (Game Master) User.
+
+    Creates a test GM user with role='gm' for testing admin features.
+
+    Returns:
+        User: Created GM user with id, email, role='gm'
+    """
+    user = User(
+        email="gm@example.com",
+        hashed_password=hash_password("gmpassword123"),
+        display_name="Game Master",
+        role="gm",
+        points=0,
+    )
+
+    db_session.add(user)
+    await db_session.commit()
+    await db_session.refresh(user)
+
+    return user
+
+
+@pytest_asyncio.fixture
 async def test_quest(db_session: AsyncSession) -> Quest:
     """
     Factory fixture creating Quest with objectives.

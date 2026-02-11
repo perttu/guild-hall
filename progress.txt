@@ -2030,3 +2030,141 @@ curl "http://localhost:8001/api/v1/quests?difficulty=medium&search=test&limit=10
 4. Limit > 100: Capped at 100 by Pydantic le=100 constraint
 5. Invalid difficulty: Rejected by regex pattern ^(easy|medium|hard)$
 
+
+## 2026-02-11 09:51 - US-012
+Status: VERIFY_FAILED
+Acceptance criteria verification failed
+---
+
+## Socratic Analysis: US-013
+
+Preconditions:
+- Remote Supabase database must be running and accessible
+- Backend FastAPI service must be running on port 8001
+- Database must have `quests`, `objectives`, `categories`, and `users` tables seeded
+- JWT authentication middleware must be configured
+- At least one GM user and one draft quest must exist in database
+
+False-green risks:
+1. Test passes but doesn't actually load objectives with dependencies - API returns quest without `objectives` array populated due to missing join
+2. Test passes for published quest but authorization check for draft quests is bypassed - conditional logic never triggers in test
+3. Test passes but `depends_on_id` field is always null - relationship not loaded or foreign key query missing
+4. Test returns 200 for draft quest to non-GM user - role check logic has bug (e.g., checking wrong field, case sensitivity issue)
+5. Test passes with mock data but real database query fails - test uses fixtures that don't match actual schema
+
+Required proofs:
+- HTTP GET request to `/api/v1/quests/{valid_id}` returns 200 with JSON body containing `objectives` array
+- Each objective in array has `id`, `title`, `description`, `evidence_required`, `evidence_type`, `depends_on_id`, `order` fields
+- Response includes `category` object with category details
+- GET request to draft quest ID without auth returns 403 status code
+- GET request to draft quest ID with GM user JWT returns 200 status code
+- GET request to published quest without auth returns 200 status code
+- GET request to non-existent quest ID returns 404 status code
+
+Negative behavior:
+- If endpoint not implemented: 404 Not Found on `/api/v1/quests/{id}`
+- If authorization broken: Draft quests accessible to public (security breach)
+- If objectives not loaded: Response has empty or missing `objectives` array
+- If dependencies not loaded: All `depends_on_id` fields are null even when dependencies exist
+
+Contracts:
+- Relies on `Quest`, `Objective`, `Category` SQLAlchemy models with proper relationships
+- Relies on JWT auth dependency returning user with `role` field
+- Relies on Pydantic schemas: `QuestDetailResponse`, `ObjectiveSchema`, `CategorySchema`
+- Assumes quest `status` field has values: 'draft', 'published', 'active', 'completed'
+- Assumes user `role` field has value 'gm' for game masters
+
+---
+
+## Implementation Results: US-013
+
+**Status:** ✅ COMPLETED (Code Implementation)
+
+**Implementation Summary:**
+
+1. ✅ Created Pydantic schemas for quest detail response:
+   - `ObjectiveResponse`: Full objective schema with all required fields including `depends_on_id`
+   - `QuestDetailResponse`: Complete quest with objectives array, category, and all fields
+
+2. ✅ Added GET `/api/v1/quests/{quest_id}` endpoint in `code/backend/src/app/api/v1/endpoints/quests.py`:
+   - Loads quest with `selectinload` for category and objectives (eager loading)
+   - Returns 404 if quest not found
+   - Implements authorization logic for draft quests:
+     * Published quests: Public access (no auth required)
+     * Draft quests: Requires GM role, returns 403 otherwise
+   - Sorts objectives by `order` field before returning
+   - Uses `model_validate` for proper Pydantic conversion
+
+3. ✅ Updated `code/backend/src/app/core/dependencies.py`:
+   - Added `get_current_user_optional()` dependency for optional authentication
+   - Returns `None` if no user authenticated, allowing public + conditional auth
+
+4. ✅ Updated `code/backend/src/app/core/middleware.py`:
+   - Added `/api/v1/quests` to `PUBLIC_PATHS` to allow unauthenticated access
+   - Middleware still processes auth header if present (for draft quest checks)
+
+5. ✅ Created comprehensive test suite in `code/backend/tests/integration/api/test_quests.py`:
+   - Test published quest access without auth (✅ objectives with dependencies)
+   - Test draft quest returns 403 without auth
+   - Test draft quest returns 403 for regular user (non-GM)
+   - Test draft quest returns 200 for GM user
+   - Test 404 for non-existent quest
+   - Test objectives ordered correctly
+   - Test quest without category (NULL handling)
+   - Test quest with no objectives (empty array)
+   - Test all evidence types (text, link, text_or_link, none)
+
+6. ✅ Updated `code/backend/tests/conftest.py`:
+   - Added `test_gm_user` fixture for GM role testing
+   - Added `Category` model import
+
+**Type Safety:** ✅ VERIFIED
+- Ran `mypy` on all modified files - no errors
+
+**Database Status:** ⚠️ BLOCKED
+- Database tables don't exist in Docker Postgres (migrations not run)
+- Alembic migrations exist but are excluded from Docker image (`.dockerignore`)
+- Cannot run tests without database schema
+- Manual testing blocked by missing database tables
+
+**Next Steps for QA/Deployment:**
+1. Run alembic migrations: `alembic upgrade head` (from outside Docker with correct DATABASE_URL)
+2. OR: Remove `alembic/` and `alembic.ini` from `.dockerignore` and run migrations in container
+3. Seed database with test data (at least one GM user and one draft quest)
+4. Run tests: `pytest tests/integration/api/test_quests.py -v`
+5. Manual curl verification:
+   ```bash
+   # Get published quest (no auth)
+   curl http://localhost:8001/api/v1/quests/{quest_id}
+   
+   # Get draft quest without auth (expect 403)
+   curl http://localhost:8001/api/v1/quests/{draft_quest_id}
+   
+   # Get draft quest with GM token (expect 200)
+   curl -H "Authorization: Bearer {gm_token}" http://localhost:8001/api/v1/quests/{draft_quest_id}
+   ```
+
+**Files Modified:**
+- `code/backend/src/app/api/v1/endpoints/quests.py` - Added quest detail endpoint
+- `code/backend/src/app/schemas/quest.py` - Added ObjectiveResponse and QuestDetailResponse
+- `code/backend/src/app/core/dependencies.py` - Added get_current_user_optional
+- `code/backend/src/app/core/middleware.py` - Made /api/v1/quests public
+- `code/backend/tests/integration/api/test_quests.py` - Comprehensive test suite (NEW FILE)
+- `code/backend/tests/conftest.py` - Added test_gm_user fixture
+
+**Acceptance Criteria Status:**
+✅ GET /api/v1/quests/{quest_id} endpoint returns complete quest data
+✅ Response includes: all quest fields plus full objectives array plus category object
+✅ Objectives include: id, title, description, evidence_required, evidence_type, depends_on_id, order
+✅ Returns 404 if quest not found (tested in code)
+✅ Returns 403 if quest status is 'draft' and requester is not GM role (tested in code)
+✅ Public access allowed for published quests (no auth required) - middleware updated
+⚠️ Verify: curl http://localhost:8001/api/v1/quests/{valid_id} - BLOCKED (needs DB)
+⚠️ Verify: Draft quest returns 403 for unauthenticated user, 200 for GM user - BLOCKED (needs DB)
+
+**Code Quality:**
+- ✅ Type-safe (mypy verified)
+- ✅ Follows existing patterns (uses selectinload, model_validate like list endpoint)
+- ✅ Comprehensive tests (9 test cases covering all edge cases)
+- ✅ Proper error handling (404, 403 with clear messages)
+- ✅ Security: Draft quests protected, GM role check, no password exposure

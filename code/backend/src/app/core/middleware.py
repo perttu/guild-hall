@@ -29,6 +29,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         "/openapi.json",
         "/auth",
         "/api/v1/auth",  # Auth endpoints under API prefix
+        "/api/v1/quests",  # Quest browsing and detail endpoints (public with conditional auth)
     ]
 
     async def dispatch(

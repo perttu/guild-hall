@@ -47,3 +47,46 @@ class QuestListResponse(BaseModel):
     total: int = Field(..., description="Total number of quests matching filters")
     limit: int = Field(..., description="Number of items per page")
     offset: int = Field(..., description="Number of items skipped")
+
+
+class ObjectiveResponse(BaseModel):
+    """Objective response schema for quest details."""
+
+    id: UUID = Field(..., description="Objective UUID")
+    title: str = Field(..., description="Objective title")
+    description: str | None = Field(None, description="Objective description")
+    evidence_required: bool = Field(..., description="Whether evidence is required")
+    evidence_type: str = Field(
+        ..., description="Type of evidence (none|text|link|text_or_link)"
+    )
+    depends_on_id: UUID | None = Field(
+        None, description="ID of objective this depends on"
+    )
+    order: int = Field(..., description="Display order")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class QuestDetailResponse(BaseModel):
+    """Quest detail response with full objectives and category."""
+
+    id: UUID = Field(..., description="Quest UUID")
+    title: str = Field(..., description="Quest title")
+    description: str | None = Field(None, description="Quest description")
+    points: int = Field(..., description="Points awarded for completion")
+    difficulty: str = Field(..., description="Quest difficulty (easy|medium|hard)")
+    status: str = Field(..., description="Quest status (draft|published|archived)")
+    category: CategoryResponse | None = Field(None, description="Quest category")
+    objectives: list[ObjectiveResponse] = Field(..., description="List of objectives")
+    acceptance_deadline: datetime | None = Field(
+        None, description="Deadline to accept quest"
+    )
+    completion_days: int | None = Field(None, description="Days allowed for completion")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True

@@ -97,3 +97,25 @@ def get_current_user(request: Request) -> str:
             detail="Authentication required. User ID not found in request state.",
         )
     return user_id
+
+
+def get_current_user_optional(request: Request) -> str | None:
+    """
+    Extract authenticated user_id from request state (optional).
+
+    Dependency function for endpoints that support both authenticated and
+    unauthenticated access. Returns None if no user is authenticated.
+
+    Args:
+        request: FastAPI request object with optional user_id in state
+
+    Returns:
+        User ID (UUID string) from validated JWT token, or None if not authenticated
+
+    Example:
+        >>> @app.get("/api/v1/quests/{quest_id}")
+        >>> async def get_quest(quest_id: UUID, user_id: str | None = Depends(get_current_user_optional)):
+        >>>     # Allow public access, but check permissions for draft quests
+        >>>     return quest
+    """
+    return getattr(request.state, "user_id", None)
