@@ -468,17 +468,11 @@
       "kind": "story",
       "title": "Privacy Settings",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-037"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770810235-12511"
-      ],
-      "needsReview": true,
-      "reviewSkippedReason": "codex: Auth error:  ✅ Returns 401 if not authenticated (test_get_profile_unauthorized, test_update_unauthorized)",
-      "reviewSkippedAt": "2026-02-11T11:50:56Z"
+      }
     },
     {
       "id": "US-038",
