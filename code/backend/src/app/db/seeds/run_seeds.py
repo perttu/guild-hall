@@ -541,33 +541,50 @@ async def seed_quests(
 
 async def seed_achievements(session: AsyncSession) -> list[UUID]:
     """
-    Create achievement definitions.
+    Create achievement definitions with diverse criteria types.
+
+    Criteria types supported:
+    - quests_completed: {"type": "quests_completed", "threshold": int}
+    - points_earned: {"type": "points_earned", "threshold": int}
+    - objectives_completed: {"type": "objectives_completed", "threshold": int}
+    - leaderboard_rank: {"type": "leaderboard_rank", "threshold": int}
+    - streak_days: {"type": "streak_days", "threshold": int}
 
     Returns:
         list: List of created achievement UUIDs
     """
     achievements_data: list[dict[str, Any]] = [
+        # Quests completed achievements
         {
             "name": "First Steps",
             "description": "Complete your first quest",
             "badge_id": "first-quest",
-            "criteria": {"quests_completed": 1},
+            "criteria": {"type": "quests_completed", "threshold": 1},
             "rarity": "common",
             "points": 10,
+        },
+        {
+            "name": "Quest Enthusiast",
+            "description": "Complete 5 quests",
+            "badge_id": "quest-enthusiast",
+            "criteria": {"type": "quests_completed", "threshold": 5},
+            "rarity": "uncommon",
+            "points": 25,
         },
         {
             "name": "Quest Master",
             "description": "Complete 10 quests",
             "badge_id": "quest-master",
-            "criteria": {"quests_completed": 10},
-            "rarity": "uncommon",
+            "criteria": {"type": "quests_completed", "threshold": 10},
+            "rarity": "rare",
             "points": 50,
         },
+        # Points earned achievements
         {
             "name": "Century Club",
             "description": "Earn 100 points",
             "badge_id": "century",
-            "criteria": {"points_earned": 100},
+            "criteria": {"type": "points_earned", "threshold": 100},
             "rarity": "common",
             "points": 20,
         },
@@ -575,7 +592,7 @@ async def seed_achievements(session: AsyncSession) -> list[UUID]:
             "name": "Point Hoarder",
             "description": "Earn 500 points",
             "badge_id": "point-hoarder",
-            "criteria": {"points_earned": 500},
+            "criteria": {"type": "points_earned", "threshold": 500},
             "rarity": "rare",
             "points": 100,
         },
@@ -583,65 +600,68 @@ async def seed_achievements(session: AsyncSession) -> list[UUID]:
             "name": "Overachiever",
             "description": "Earn 1000 points",
             "badge_id": "overachiever",
-            "criteria": {"points_earned": 1000},
+            "criteria": {"type": "points_earned", "threshold": 1000},
             "rarity": "epic",
             "points": 200,
         },
+        # Objectives completed achievements
         {
-            "name": "Coding Wizard",
-            "description": "Complete 5 coding quests",
-            "badge_id": "coding-wizard",
-            "criteria": {"category": "Coding", "quests_completed": 5},
+            "name": "Task Completer",
+            "description": "Complete 10 objectives",
+            "badge_id": "task-completer",
+            "criteria": {"type": "objectives_completed", "threshold": 10},
+            "rarity": "common",
+            "points": 15,
+        },
+        {
+            "name": "Objective Master",
+            "description": "Complete 50 objectives",
+            "badge_id": "objective-master",
+            "criteria": {"type": "objectives_completed", "threshold": 50},
             "rarity": "uncommon",
             "points": 50,
         },
+        # Leaderboard rank achievements
         {
-            "name": "Bookworm",
-            "description": "Complete 5 learning quests",
-            "badge_id": "bookworm",
-            "criteria": {"category": "Learning", "quests_completed": 5},
-            "rarity": "uncommon",
-            "points": 50,
-        },
-        {
-            "name": "Fitness Fanatic",
-            "description": "Complete 3 fitness quests",
-            "badge_id": "fitness-fanatic",
-            "criteria": {"category": "Fitness", "quests_completed": 3},
-            "rarity": "uncommon",
-            "points": 50,
-        },
-        {
-            "name": "Creative Mind",
-            "description": "Complete quests in 3 different categories",
-            "badge_id": "creative-mind",
-            "criteria": {"unique_categories": 3},
+            "name": "Top 10",
+            "description": "Reach top 10 on the leaderboard",
+            "badge_id": "top-10",
+            "criteria": {"type": "leaderboard_rank", "threshold": 10},
             "rarity": "rare",
-            "points": 75,
+            "points": 100,
         },
         {
-            "name": "Legend",
-            "description": "Reach the highest rank",
-            "badge_id": "legend",
-            "criteria": {"rank": "Legend"},
+            "name": "Top 3",
+            "description": "Reach top 3 on the leaderboard",
+            "badge_id": "top-3",
+            "criteria": {"type": "leaderboard_rank", "threshold": 3},
+            "rarity": "epic",
+            "points": 250,
+        },
+        {
+            "name": "Champion",
+            "description": "Reach #1 on the leaderboard",
+            "badge_id": "champion",
+            "criteria": {"type": "leaderboard_rank", "threshold": 1},
             "rarity": "legendary",
             "points": 500,
         },
+        # Streak days achievements
         {
-            "name": "Speed Runner",
-            "description": "Complete a quest in less than 24 hours",
-            "badge_id": "speed-runner",
-            "criteria": {"completion_time_hours": 24},
-            "rarity": "rare",
-            "points": 75,
+            "name": "Week Warrior",
+            "description": "Maintain a 7-day streak",
+            "badge_id": "week-warrior",
+            "criteria": {"type": "streak_days", "threshold": 7},
+            "rarity": "uncommon",
+            "points": 50,
         },
         {
-            "name": "Perfectionist",
-            "description": "Submit evidence on first try for 5 objectives",
-            "badge_id": "perfectionist",
-            "criteria": {"perfect_submissions": 5},
+            "name": "Month Master",
+            "description": "Maintain a 30-day streak",
+            "badge_id": "month-master",
+            "criteria": {"type": "streak_days", "threshold": 30},
             "rarity": "epic",
-            "points": 150,
+            "points": 200,
         },
     ]
 
