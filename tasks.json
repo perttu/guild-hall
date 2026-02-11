@@ -327,7 +327,7 @@
       "kind": "story",
       "title": "Skill Tier System (Calculation)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-026"
