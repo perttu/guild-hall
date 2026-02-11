@@ -136,20 +136,20 @@
       "title": "Auth Endpoints (Register, Login, Refresh)",
       "tier": 2,
       "status": "in_progress",
-      "attempts": 2,
+      "attempts": 3,
       "context": {
         "storyId": "US-011"
       },
       "needsReview": true,
-      "reviewSkippedReason": "codex: Rate limit: **Description:** Implement authentication endpoints for user registration, login, and token refresh with Pydantic validation schemas. Include email/password validation, rate limiting, and proper error handling for common auth failures.",
-      "reviewSkippedAt": "2026-02-11T07:47:30Z"
+      "reviewSkippedReason": "codex: Auth error: **Description:** Implement authentication endpoints for user registration, login, and token refresh with Pydantic validation schemas. Include email/password validation, rate limiting, and proper error handling for common auth failures.",
+      "reviewSkippedAt": "2026-02-11T18:13:27Z"
     },
     {
       "id": "US-012",
       "kind": "story",
       "title": "Quest List Endpoint (Browse Quests)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "pending",
       "attempts": 2,
       "context": {
         "storyId": "US-012"
@@ -160,7 +160,7 @@
       "kind": "story",
       "title": "Quest Detail Endpoint",
       "tier": 2,
-      "status": "in_progress",
+      "status": "pending",
       "attempts": 2,
       "context": {
         "storyId": "US-013"
@@ -520,7 +520,7 @@
       "kind": "story",
       "title": "Frontend API Client",
       "tier": 2,
-      "status": "in_progress",
+      "status": "pending",
       "attempts": 2,
       "context": {
         "storyId": "US-041"
