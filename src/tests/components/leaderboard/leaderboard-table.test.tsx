@@ -7,26 +7,32 @@ import type { LeaderboardEntry } from '@/lib/hooks/use-leaderboard'
 const mockEntries: LeaderboardEntry[] = [
   {
     id: 'user-1',
+    user_id: 'user-1',
     display_name: 'Top Player',
     avatar_url: 'https://example.com/avatar1.jpg',
     points: 5000,
     quests_completed: 50,
+    achievements_count: 10,
     rank: 1,
   },
   {
     id: 'user-2',
+    user_id: 'user-2',
     display_name: 'Second Place',
     avatar_url: 'https://example.com/avatar2.jpg',
     points: 4500,
     quests_completed: 45,
+    achievements_count: 8,
     rank: 2,
   },
   {
     id: 'user-3',
+    user_id: 'user-3',
     display_name: null,
     avatar_url: null,
     points: 4000,
     quests_completed: 40,
+    achievements_count: 5,
     rank: 3,
   },
 ]

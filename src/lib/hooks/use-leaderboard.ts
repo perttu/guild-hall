@@ -1,8 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
-import type { Database } from '@/lib/types/database'
+import apiClient, { handleApiError } from '@/services/api-client'
 
 /**
  * Tier info for leaderboard display
@@ -14,137 +13,116 @@ export interface LeaderboardTierInfo {
 }
 
 /**
- * Leaderboard entry type matching the leaderboard view
+ * Leaderboard entry type matching backend API response
  */
 export interface LeaderboardEntry {
-  id: string
+  id: string // Compatibility alias for user_id
+  rank: number
+  user_id: string
   display_name: string | null
   avatar_url: string | null
   points: number
   quests_completed: number
-  rank: number
+  achievements_count: number
   tier?: LeaderboardTierInfo
 }
 
-type LeaderboardRow = Database['public']['Views']['leaderboard']['Row']
+/**
+ * Backend API response format for leaderboard
+ */
+interface LeaderboardResponse {
+  entries: Array<{
+    rank: number
+    user_id: string
+    display_name: string | null
+    avatar_url: string | null
+    points: number
+    quests_completed: number
+    achievements_count: number
+  }>
+  current_user_rank: number | null
+}
 
 /**
- * Get tier info based on points
+ * Get tier info based on points (client-side calculation)
  */
-function getTierFromPoints(points: number, tiers: any[]): LeaderboardTierInfo {
-  // Default tier if no tiers available
-  const defaultTier = { name: 'Apprentice', icon: 'Sprout', color: 'green' }
-
-  if (!tiers || tiers.length === 0) return defaultTier
-
-  // Sort tiers by min_points descending
-  const sortedTiers = [...tiers].sort((a, b) => b.min_points - a.min_points)
-
-  // Find the tier (highest tier where points >= min_points)
-  for (const tier of sortedTiers) {
-    if (points >= tier.min_points) {
-      return {
-        name: tier.name,
-        icon: tier.icon,
-        color: tier.color,
-      }
-    }
-  }
-
-  // Return lowest tier
-  return {
-    name: sortedTiers[sortedTiers.length - 1]?.name || 'Apprentice',
-    icon: sortedTiers[sortedTiers.length - 1]?.icon || 'Sprout',
-    color: sortedTiers[sortedTiers.length - 1]?.color || 'green',
+function getTierFromPoints(points: number): LeaderboardTierInfo {
+  // Tier thresholds (can be fetched from backend in future)
+  if (points >= 10000) {
+    return { name: 'Master', icon: 'Crown', color: 'purple' }
+  } else if (points >= 5000) {
+    return { name: 'Expert', icon: 'Star', color: 'blue' }
+  } else if (points >= 2000) {
+    return { name: 'Journeyman', icon: 'Award', color: 'yellow' }
+  } else {
+    return { name: 'Apprentice', icon: 'Sprout', color: 'green' }
   }
 }
 
 /**
- * Fetch leaderboard data from the database view
+ * Fetch leaderboard data from backend API
  */
-async function fetchLeaderboard(limit?: number): Promise<LeaderboardEntry[]> {
-  const supabase = createClient()
+async function fetchLeaderboard(period: 'all_time' | 'month' | 'week' = 'all_time'): Promise<{
+  entries: LeaderboardEntry[]
+  currentUserRank: number | null
+}> {
+  try {
+    const response = await apiClient.get<LeaderboardResponse>('/leaderboard', {
+      params: { period },
+    })
 
-  // Fetch tier config for tier calculations
-  const { data: tierConfig } = await (supabase as any)
-    .from('skill_tier_config')
-    .select('*')
-    .order('min_points', { ascending: true })
+    // Transform backend entries to include tier information
+    const entries = response.data.entries.map((entry) => ({
+      ...entry,
+      id: entry.user_id, // Add id alias for backward compatibility
+      tier: getTierFromPoints(entry.points),
+    }))
 
-  // Use type assertion for the view query since Supabase types don't auto-detect views
-  let query = supabase
-    .from('leaderboard' as 'users') // Type workaround for views
-    .select('*')
-    .order('rank' as 'id', { ascending: true })
-
-  if (limit) {
-    query = query.limit(limit)
+    return {
+      entries,
+      currentUserRank: response.data.current_user_rank,
+    }
+  } catch (error) {
+    const apiError = handleApiError(error)
+    throw new Error(apiError.message)
   }
-
-  const { data, error } = await query
-
-  if (error) {
-    throw error
-  }
-
-  // Cast and transform the data
-  const entries = data as unknown as LeaderboardRow[]
-  return (entries || []).map((entry) => ({
-    id: entry.id,
-    display_name: entry.display_name,
-    avatar_url: entry.avatar_url,
-    points: entry.points,
-    quests_completed: entry.quests_completed,
-    rank: Number(entry.rank),
-    tier: getTierFromPoints(entry.points, tierConfig || []),
-  }))
 }
 
 /**
  * Hook to fetch leaderboard data
- * @param limit - Optional limit on number of entries to fetch
+ * @param period - Time period for leaderboard (all_time|month|week)
  */
-export function useLeaderboard(limit?: number) {
+export function useLeaderboard(period: 'all_time' | 'month' | 'week' = 'all_time') {
   return useQuery({
-    queryKey: ['leaderboard', limit],
-    queryFn: () => fetchLeaderboard(limit),
+    queryKey: ['leaderboard', period],
+    queryFn: () => fetchLeaderboard(period),
     staleTime: 30 * 1000, // 30 seconds - leaderboard can be slightly stale
+    select: (data) => data.entries, // Return just the entries array for backward compatibility
   })
 }
 
 /**
- * Fetch the current user's rank
+ * Fetch the current user's rank from backend
  */
 async function fetchUserRank(): Promise<{ rank: number; total: number } | null> {
-  const supabase = createClient()
+  try {
+    const response = await apiClient.get<LeaderboardResponse>('/leaderboard')
 
-  // Get current user
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return null
-  }
+    if (response.data.current_user_rank === null) {
+      return null
+    }
 
-  // Check if user appears on the leaderboard
-  const { data: userEntry } = await supabase
-    .from('leaderboard' as 'users')
-    .select('rank' as 'id')
-    .eq('id', user.id)
-    .single()
-
-  // Get total count of users on leaderboard
-  const { count } = await supabase
-    .from('leaderboard' as 'users')
-    .select('*', { count: 'exact', head: true })
-
-  if (!userEntry) {
-    // User not on leaderboard (privacy settings)
-    return null
-  }
-
-  const entry = userEntry as unknown as { rank: number }
-  return {
-    rank: Number(entry.rank),
-    total: count || 0,
+    return {
+      rank: response.data.current_user_rank,
+      total: response.data.entries.length, // Backend doesn't return total yet, using entries length
+    }
+  } catch (error) {
+    const apiError = handleApiError(error)
+    // Return null if not authenticated or not on leaderboard
+    if (apiError.status === 401) {
+      return null
+    }
+    throw new Error(apiError.message)
   }
 }
 
@@ -156,6 +134,7 @@ export function useUserRank() {
     queryKey: ['leaderboard', 'user-rank'],
     queryFn: fetchUserRank,
     staleTime: 30 * 1000,
+    retry: false, // Don't retry on auth failures
   })
 }
 
@@ -163,34 +142,23 @@ export function useUserRank() {
  * Fetch top N users for a compact leaderboard display
  */
 async function fetchTopUsers(count: number = 5): Promise<LeaderboardEntry[]> {
-  const supabase = createClient()
+  try {
+    const response = await apiClient.get<LeaderboardResponse>('/leaderboard', {
+      params: { period: 'all_time' },
+    })
 
-  // Fetch tier config for tier calculations
-  const { data: tierConfig } = await (supabase as any)
-    .from('skill_tier_config')
-    .select('*')
-    .order('min_points', { ascending: true })
+    // Take only the top N entries
+    const topEntries = response.data.entries.slice(0, count)
 
-  const { data, error } = await supabase
-    .from('leaderboard' as 'users')
-    .select('*')
-    .order('rank' as 'id', { ascending: true })
-    .limit(count)
-
-  if (error) {
-    throw error
+    return topEntries.map((entry) => ({
+      ...entry,
+      id: entry.user_id, // Add id alias for backward compatibility
+      tier: getTierFromPoints(entry.points),
+    }))
+  } catch (error) {
+    const apiError = handleApiError(error)
+    throw new Error(apiError.message)
   }
-
-  const entries = data as unknown as LeaderboardRow[]
-  return (entries || []).map((entry) => ({
-    id: entry.id,
-    display_name: entry.display_name,
-    avatar_url: entry.avatar_url,
-    points: entry.points,
-    quests_completed: entry.quests_completed,
-    rank: Number(entry.rank),
-    tier: getTierFromPoints(entry.points, tierConfig || []),
-  }))
 }
 
 /**

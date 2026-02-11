@@ -1,117 +1,118 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
-import type { Database } from '@/lib/types/database'
+import apiClient, { handleApiError } from '@/services/api-client'
 
-type Achievement = Database['public']['Tables']['achievements']['Row']
-type UserAchievement = Database['public']['Tables']['user_achievements']['Row']
+/**
+ * Achievement type matching backend API response
+ */
+export interface Achievement {
+  id: string
+  name: string
+  description: string | null
+  badge_id: string | null // Backend field
+  icon?: string // Compatibility alias for badge_id
+  rarity: string
+  points?: number
+  created_at?: string // Optional for compatibility
+}
+
+/**
+ * User achievement with unlock timestamp
+ */
+export interface UserAchievement extends Achievement {
+  unlocked_at: string
+}
 
 /**
  * Achievement with earned status for the current user
  */
 export interface UserAchievementWithDetails extends Achievement {
+  description: string // Override to make non-nullable
+  icon: string // Override to make non-nullable
+  points: number // Override to make non-nullable
   earned: boolean
   earned_at: string | null
+  created_at: string // Add created_at as required
 }
 
 /**
- * Fetch all achievements with the user's earned status
+ * Backend API response format for user achievements
  */
-async function fetchUserAchievements(): Promise<UserAchievementWithDetails[]> {
-  const supabase = createClient()
+interface UserAchievementResponse {
+  id: string
+  name: string
+  description: string | null
+  badge_id: string | null
+  rarity: string
+  unlocked_at: string
+}
 
-  // Get current user
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    throw new Error('User not authenticated')
+/**
+ * Fetch user's unlocked achievements from backend API
+ */
+async function fetchUserAchievements(): Promise<UserAchievement[]> {
+  try {
+    const response = await apiClient.get<UserAchievementResponse[]>('/user/achievements')
+
+    return response.data.map((achievement) => ({
+      id: achievement.id,
+      name: achievement.name,
+      description: achievement.description,
+      badge_id: achievement.badge_id,
+      rarity: achievement.rarity,
+      unlocked_at: achievement.unlocked_at,
+    }))
+  } catch (error) {
+    const apiError = handleApiError(error)
+    // Return empty array if not authenticated
+    if (apiError.status === 401) {
+      return []
+    }
+    throw new Error(apiError.message)
   }
-
-  // Fetch all achievements
-  const { data: rawAchievements, error: achievementsError } = await supabase
-    .from('achievements')
-    .select('*')
-    .order('points', { ascending: false })
-
-  if (achievementsError) {
-    throw achievementsError
-  }
-
-  const achievements = (rawAchievements || []) as unknown as Achievement[]
-
-  // Fetch user's earned achievements
-  // Type for query result
-  type UserAchievementResult = { achievement_id: string; earned_at: string }
-
-  const { data: userAchievements, error: userAchievementsError } = await supabase
-    .from('user_achievements')
-    .select('*')
-    .eq('user_id', user.id)
-
-  if (userAchievementsError) {
-    throw userAchievementsError
-  }
-
-  // Create a map of earned achievements
-  const earnedMap = new Map<string, string>()
-  const typedUserAchievements = (userAchievements || []) as unknown as UserAchievementResult[]
-  typedUserAchievements.forEach((ua) => {
-    earnedMap.set(ua.achievement_id, ua.earned_at)
-  })
-
-  // Combine data
-  return achievements.map((achievement) => ({
-    ...achievement,
-    earned: earnedMap.has(achievement.id),
-    earned_at: earnedMap.get(achievement.id) || null,
-  }))
 }
 
 /**
  * Hook to fetch all achievements with the user's earned status
+ * NOTE: Backend only returns unlocked achievements. This hook maintains
+ * backward compatibility by returning only earned achievements.
+ * To fetch ALL achievements (earned + unearned), use a separate endpoint.
  */
 export function useAchievements() {
   return useQuery({
-    queryKey: ['achievements'],
+    queryKey: ['user-achievements'],
     queryFn: fetchUserAchievements,
+    retry: false, // Don't retry on auth failures
   })
 }
 
 /**
  * Fetch only the achievements the user has earned
  */
-async function fetchEarnedAchievements(): Promise<(Achievement & { earned_at: string })[]> {
-  const supabase = createClient()
+async function fetchEarnedAchievements(): Promise<UserAchievement[]> {
+  try {
+    const response = await apiClient.get<UserAchievementResponse[]>('/user/achievements')
 
-  // Get current user
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    throw new Error('User not authenticated')
+    return response.data.map((achievement) => ({
+      id: achievement.id,
+      name: achievement.name,
+      description: achievement.description ?? '', // Default empty string for compatibility
+      badge_id: achievement.badge_id,
+      icon: achievement.badge_id ?? '', // Default empty string for compatibility
+      rarity: achievement.rarity,
+      points: 0, // Default points value for compatibility
+      unlocked_at: achievement.unlocked_at,
+      created_at: new Date().toISOString(), // Default for compatibility
+    }))
+  } catch (error) {
+    const apiError = handleApiError(error)
+    // Return empty array if not authenticated
+    if (apiError.status === 401) {
+      return []
+    }
+    throw new Error(apiError.message)
   }
-
-  // Fetch user's earned achievements with achievement details
-  // Type for joined query result
-  type EarnedAchievementResult = { earned_at: string; achievements: Achievement }
-
-  const { data, error } = await supabase
-    .from('user_achievements')
-    .select(`
-      earned_at,
-      achievements (*)
-    `)
-    .eq('user_id', user.id)
-    .order('earned_at', { ascending: false })
-
-  if (error) {
-    throw error
-  }
-
-  // Transform the data
-  const typedData = (data || []) as unknown as EarnedAchievementResult[]
-  return typedData.map((item) => ({
-    ...item.achievements,
-    earned_at: item.earned_at,
-  }))
 }
 
 /**
@@ -119,56 +120,23 @@ async function fetchEarnedAchievements(): Promise<(Achievement & { earned_at: st
  */
 export function useEarnedAchievements() {
   return useQuery({
-    queryKey: ['achievements', 'earned'],
+    queryKey: ['user-achievements', 'earned'],
     queryFn: fetchEarnedAchievements,
+    retry: false, // Don't retry on auth failures
   })
 }
 
 /**
  * Fetch achievements for a specific user (for public profiles)
+ * NOTE: Backend endpoint for public user achievements not yet implemented.
+ * This hook returns empty array for now. Will be implemented when
+ * GET /api/v1/users/{user_id}/achievements endpoint is available.
  */
-async function fetchUserPublicAchievements(userId: string): Promise<(Achievement & { earned_at: string })[]> {
-  const supabase = createClient()
-
-  // Type for privacy settings
-  type PrivacyResult = { show_stats: boolean; show_profile: boolean }
-
-  // Check if user allows showing achievements
-  const { data: rawPrivacy } = await supabase
-    .from('privacy_settings')
-    .select('show_stats, show_profile')
-    .eq('user_id', userId)
-    .single()
-
-  const privacy = rawPrivacy as unknown as PrivacyResult | null
-
-  if (!privacy?.show_stats || !privacy?.show_profile) {
-    return []
-  }
-
-  // Fetch user's earned achievements with achievement details
-  // Type for joined query result
-  type EarnedAchievementResult = { earned_at: string; achievements: Achievement }
-
-  const { data, error } = await supabase
-    .from('user_achievements')
-    .select(`
-      earned_at,
-      achievements (*)
-    `)
-    .eq('user_id', userId)
-    .order('earned_at', { ascending: false })
-
-  if (error) {
-    throw error
-  }
-
-  // Transform the data
-  const typedData = (data || []) as unknown as EarnedAchievementResult[]
-  return typedData.map((item) => ({
-    ...item.achievements,
-    earned_at: item.earned_at,
-  }))
+async function fetchUserPublicAchievements(userId: string): Promise<UserAchievement[]> {
+  // TODO: Implement when backend adds public profile achievements endpoint
+  // For now, return empty array to maintain compatibility
+  console.warn(`Public achievements endpoint not yet implemented for user ${userId}`)
+  return []
 }
 
 /**
@@ -186,28 +154,20 @@ export function useUserPublicAchievements(userId: string) {
  * Fetch achievement count for the current user
  */
 async function fetchAchievementCount(): Promise<{ earned: number; total: number }> {
-  const supabase = createClient()
+  try {
+    const response = await apiClient.get<UserAchievementResponse[]>('/user/achievements')
 
-  // Get current user
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return { earned: 0, total: 0 }
-  }
-
-  // Fetch total achievements count
-  const { count: total } = await supabase
-    .from('achievements')
-    .select('*', { count: 'exact', head: true })
-
-  // Fetch user's earned achievements count
-  const { count: earned } = await supabase
-    .from('user_achievements')
-    .select('*', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-
-  return {
-    earned: earned || 0,
-    total: total || 0,
+    return {
+      earned: response.data.length,
+      total: response.data.length, // Backend doesn't return total achievements yet
+    }
+  } catch (error) {
+    const apiError = handleApiError(error)
+    // Return zero counts if not authenticated
+    if (apiError.status === 401) {
+      return { earned: 0, total: 0 }
+    }
+    throw new Error(apiError.message)
   }
 }
 
@@ -216,7 +176,8 @@ async function fetchAchievementCount(): Promise<{ earned: number; total: number 
  */
 export function useAchievementCount() {
   return useQuery({
-    queryKey: ['achievements', 'count'],
+    queryKey: ['user-achievements', 'count'],
     queryFn: fetchAchievementCount,
+    retry: false, // Don't retry on auth failures
   })
 }

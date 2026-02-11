@@ -90,7 +90,7 @@ describe('useLeaderboard', () => {
     const queryBuilder = createMockQueryBuilder(limitedData)
     mockFrom.mockReturnValue(queryBuilder)
 
-    const { result } = renderHook(() => useLeaderboard(2), {
+    const { result } = renderHook(() => useLeaderboard('all_time'), {
       wrapper: createWrapper(),
     })
 
