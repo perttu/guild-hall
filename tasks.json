@@ -184,7 +184,7 @@
       "kind": "story",
       "title": "Quest Service Layer (Business Logic)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-015"
