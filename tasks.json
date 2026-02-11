@@ -573,14 +573,11 @@
       "kind": "story",
       "title": "Replace Gamification Hooks (Leaderboard, Achievements)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-045"
-      },
-      "needsReview": true,
-      "reviewSkippedReason": "codex: Auth error:  * - Token refresh on 401 responses",
-      "reviewSkippedAt": "2026-02-11T14:15:11Z"
+      }
     },
     {
       "id": "US-046",
