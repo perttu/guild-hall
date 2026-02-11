@@ -210,7 +210,7 @@
       "kind": "story",
       "title": "Objective Progress Endpoint",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-017"
