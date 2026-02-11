@@ -440,14 +440,11 @@
       "kind": "story",
       "title": "GM Role Management (Admin)",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-035"
-      },
-      "needsReview": true,
-      "reviewSkippedReason": "codex: Auth error:                      status_code=status.HTTP_403_FORBIDDEN,",
-      "reviewSkippedAt": "2026-02-11T11:22:43Z"
+      }
     },
     {
       "id": "US-036",
