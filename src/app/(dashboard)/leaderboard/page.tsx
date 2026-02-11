@@ -8,7 +8,7 @@ import { LeaderboardTable } from '@/components/leaderboard/leaderboard-table'
 import { UserRank } from '@/components/leaderboard/user-rank'
 import { ActivityFeed } from '@/components/activity/activity-feed'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import { useEffect, useState } from 'react'
 
 export default function LeaderboardPage() {

@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/supabase-stub'
 import { EngagementDashboard } from '@/components/dashboard/engagement-dashboard'
 
 export const metadata = {

@@ -2,13 +2,19 @@
 
 import { useEffect, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import { useAuth } from '@/contexts/auth-context'
-import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js'
 import type { Database } from '@/lib/types/database'
 
 type NotificationRow = Database['public']['Tables']['notifications']['Row']
-type NotificationPayload = RealtimePostgresChangesPayload<NotificationRow>
+// Stub type for realtime payload (Supabase realtime being phased out)
+type NotificationPayload = {
+  eventType: 'INSERT' | 'UPDATE' | 'DELETE'
+  new: NotificationRow
+  old: NotificationRow
+  schema: string
+  table: string
+}
 
 /**
  * Subscribe to realtime notification updates for the current user

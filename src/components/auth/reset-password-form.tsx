@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { resetPasswordSchema, type ResetPasswordFormData } from './auth-form-schema'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 
 export function ResetPasswordForm() {
   const [error, setError] = useState<string | null>(null)

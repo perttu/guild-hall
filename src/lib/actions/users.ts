@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase-stub'
 import type { Database } from '@/lib/types/database'
 
 type UserRow = Database['public']['Tables']['users']['Row']

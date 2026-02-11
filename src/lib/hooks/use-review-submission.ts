@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import type { Database } from '@/lib/types/database'
 
 type UserObjectiveRow = Database['public']['Tables']['user_objectives']['Row']

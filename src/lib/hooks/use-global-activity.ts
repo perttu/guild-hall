@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import type { ActivityWithUser, ActivityType, ActivityReferenceType } from '@/lib/types/activity'
 
 // Type for joined query result

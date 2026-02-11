@@ -1,6 +1,6 @@
 'use server'
 
-import { createServiceClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase-stub'
 import type { Quest, QuestWithRelations, Objective, Category, QuestStatus, QuestDifficulty, QuestResource } from '@/lib/types/quest'
 
 /**

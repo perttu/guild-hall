@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import { useGMEmailPreferences, useUpdateGMEmailPreferences } from '@/lib/hooks/use-gm-email-preferences'
 import type { GMEmailPreferences } from '@/lib/types/engagement'
 

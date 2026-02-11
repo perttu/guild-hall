@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase-stub'
 import { evidenceSchema } from '@/lib/schemas/evidence.schema'
 
 // Debug flag - set to true to enable console logging

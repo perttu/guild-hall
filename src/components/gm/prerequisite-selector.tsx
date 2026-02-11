@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
 interface PrerequisiteSelectorProps {

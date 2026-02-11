@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import { useUserTier } from './use-skill-tiers'
 import { useUserStreak } from './use-user-streak'
 import type { GreetingContext, GreetingPriority } from '@/lib/types/engagement'

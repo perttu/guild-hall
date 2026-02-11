@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import { useAuth } from '@/contexts/auth-context'
 import type { Activity } from '@/lib/types/activity'
 

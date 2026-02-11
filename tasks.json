@@ -589,7 +589,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-046"
+        "storyId": "US-046",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -597,8 +599,8 @@
       "kind": "story",
       "title": "Remove Supabase Dependencies",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-047"
       }

@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePrivacySettings, useUpdatePrivacySettings } from '@/lib/hooks/use-privacy-settings'
 import { useEngagementPreferences, useUpdateEngagementPreferences } from '@/lib/hooks/use-engagement-preferences'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 
 export function PrivacyForm() {
   const [userId, setUserId] = useState<string | null>(null)

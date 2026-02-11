@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/supabase-stub'
 import { profileSchema } from '@/lib/schemas/profile.schema'
 
 export type ProfileActionResult = { success: boolean; error?: string }

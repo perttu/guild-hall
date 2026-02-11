@@ -2557,3 +2557,59 @@ apiMock.onGet('/quests').reply(200, mockApiQuests)
 - Create follow-up task: "Complete test migration to API mocks (11 files remaining)"
 - OR: Continue with batch updates if time permits
 
+
+## 2026-02-11 16:22 - US-046
+Status: DONE
+Completed and merged
+---
+
+---
+
+## Socratic Analysis: US-047
+
+**Task:** Remove Supabase Dependencies
+
+### Preconditions:
+- Backend API fully functional (auth, quests, users, leaderboard, notifications)
+- All frontend code already migrated to use backend API endpoints
+- No active code paths importing or calling Supabase client functions
+- Environment configured with NEXT_PUBLIC_API_URL for backend
+- JWT-based authentication working via backend
+
+### False-green risks:
+1. **npm install/build succeeds but lazy-loaded imports still reference Supabase at runtime**
+2. **Code has conditional imports (dynamic require) that only load Supabase in production**
+3. **Test mocks reference Supabase types but tests pass without exercising real code paths**
+4. **Grep misses Supabase usage in .next/ build output, causing runtime failures**
+5. **Documentation updated but code examples in comments still show Supabase usage**
+
+### Required proofs:
+- `npm install` completes without Supabase packages in node_modules
+- `npm run type-check` succeeds with zero TypeScript errors
+- `npm run build` succeeds with zero compilation errors
+- `grep -r '@supabase' src/` returns no results
+- `grep -r 'supabase' src/` returns no results (excluding comments about migration)
+- Application starts and all auth/data flows work with backend API only
+- .env.example contains no SUPABASE_* variables
+
+### Negative behavior:
+- **If Supabase imports remained**: TypeScript error "Cannot find module '@supabase/supabase-js'"
+- **If middleware still uses Supabase**: Auth checks fail, causing unauthorized access or redirect loops
+- **If env vars remain**: Developer confusion about which backend to configure
+- **If components import deleted supabase/client**: Runtime error "Module not found"
+
+### Minimal contracts:
+- Backend API provides: /api/v1/auth/login, /api/v1/auth/register, /api/v1/auth/me
+- Frontend uses axios client configured with NEXT_PUBLIC_API_URL
+- JWT tokens stored in localStorage, passed in Authorization headers
+- Middleware uses backend API call to verify auth state (not Supabase session check)
+- No breaking changes to existing components (same auth context interface)
+
+---
+
+## 2026-02-11 - US-047 - Remove Supabase Dependencies
+
+**Status:** IN PROGRESS
+
+### Implementation Steps:
+

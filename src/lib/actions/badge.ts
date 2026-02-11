@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/supabase-stub'
 import { revalidatePath } from 'next/cache'
 
 export type BadgeUploadResult = {

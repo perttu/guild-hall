@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import { useUserStreak, useUpdateWeekendBehavior } from '@/lib/hooks/use-user-streak'
 import type { WeekendBehavior } from '@/lib/types/engagement'
 

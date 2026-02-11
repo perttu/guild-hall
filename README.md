@@ -6,7 +6,7 @@ Guild Hall is a quest-based engagement platform where Game Masters (GMs) create 
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)](./tsconfig.json)
 [![Next.js](https://img.shields.io/badge/Next.js-15-black)](./package.json)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E)](https://supabase.com)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688)](https://supabase.com)
 [![Version](https://img.shields.io/badge/version-1.3.0-green)](https://github.com/cgbarlow/guild-hall/releases/tag/v1.3.0)
 
 ---
@@ -127,7 +127,7 @@ GMs design quests with objectives, deadlines, and rewards. Users browse the **Bo
 |-------|------------|---------|
 | Frontend | Next.js (App Router) | 15.2 |
 | Runtime | React | 18 |
-| Backend | Supabase (PostgreSQL, Auth, Realtime) | Latest |
+| Backend | FastAPI (PostgreSQL, Auth, Realtime) | Latest |
 | Hosting | Netlify | - |
 | Styling | Tailwind CSS | 3.4 |
 | UI Components | shadcn/ui + Radix | Latest |
@@ -160,7 +160,7 @@ See [Architecture Decision Records](docs/adrs/) for detailed rationale.
 | [ADR-000](docs/adrs/ADR-000-ADR-Format.md) | WH(Y) format for structured decision records |
 | [ADR-001](docs/adrs/ADR-001-Frontend-Framework.md) | Next.js App Router for hybrid SSR/CSR |
 | [ADR-002](docs/adrs/ADR-002-Hosting-Platform.md) | Netlify for Git-based deployments |
-| [ADR-003](docs/adrs/ADR-003-Backend-Platform.md) | Supabase for PostgreSQL, Auth, Realtime |
+| [ADR-003](docs/adrs/ADR-003-Backend-Platform.md) | FastAPI for PostgreSQL, Auth, Realtime |
 | [ADR-004](docs/adrs/ADR-004-Styling.md) | Tailwind CSS utility-first styling |
 | [ADR-005](docs/adrs/ADR-005-UI-Components.md) | shadcn/ui copy-paste components on Radix |
 | [ADR-006](docs/adrs/ADR-006-State-Management.md) | TanStack Query for server state caching |
@@ -179,7 +179,7 @@ See [Architecture Decision Records](docs/adrs/) for detailed rationale.
 | [SPEC-001](docs/specs/SPEC-001-Database-Schema.md) | PostgreSQL schema with triggers |
 | [SPEC-002](docs/specs/SPEC-002-Row-Level-Security.md) | RLS policies for all tables by role |
 | [SPEC-003](docs/specs/SPEC-003-Authentication-Flows.md) | Email/OAuth flows, protected routes |
-| [SPEC-004](docs/specs/SPEC-004-Realtime-Notifications.md) | Supabase Realtime + React Query sync |
+| [SPEC-004](docs/specs/SPEC-004-Realtime-Notifications.md) | FastAPI Realtime + React Query sync |
 | [SPEC-005](docs/specs/SPEC-005-Leaderboard-Privacy-Rules.md) | Privacy controls and data access rules |
 | [SPEC-006](docs/specs/SPEC-006-Smart-Quest-Creator.md) | LLM wizard and generate modes (V2) |
 | [SPEC-007](docs/specs/SPEC-007-Guild-Reference-Builder.md) | Process for building guild documentation |
@@ -239,7 +239,7 @@ The **Agentics NZ Guild** is the first reference implementation, focused on buil
 ### Prerequisites
 - Node.js 18+
 - npm or yarn
-- Supabase account
+- Backend API server running (FastAPI)
 
 ### Installation
 
@@ -254,7 +254,7 @@ npm install
 # Copy environment template
 cp .env.example .env.local
 
-# Add your Supabase credentials to .env.local
+# Add your FastAPI credentials to .env.local
 # NEXT_PUBLIC_SUPABASE_URL=your-project-url
 # NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 ```
@@ -262,7 +262,7 @@ cp .env.example .env.local
 ### Database Setup
 
 ```bash
-# Run migrations against your Supabase project
+# Run migrations against your FastAPI project
 # (Migration files in supabase/migrations/)
 ```
 
@@ -296,17 +296,17 @@ npm run lint
 ### Database Setup
 
 ```bash
-# Login to Supabase CLI
+# Login to FastAPI CLI
 npx supabase login
 
-# Link to your Supabase project
+# Link to your FastAPI project
 npx supabase link --project-ref YOUR_PROJECT_REF
 
 # Push migrations (92 migrations)
 npx supabase db push
 
 # (Optional) Load seed data
-# Run SQL files in supabase/seed/ via Supabase dashboard
+# Run SQL files in supabase/seed/ via FastAPI dashboard
 ```
 
 ### Deployment
@@ -366,10 +366,10 @@ guild-hall/
 │   │   ├── schemas/          # Zod validation
 │   │   ├── types/            # TypeScript types
 │   │   ├── utils/            # Utilities, tier icons
-│   │   └── supabase/         # Supabase clients
+│   │   └── supabase/         # FastAPI clients
 │   ├── providers/            # React context providers
 │   └── tests/                # Test infrastructure (33 files)
-│       ├── mocks/            # Supabase mocks, fixtures
+│       ├── mocks/            # FastAPI mocks, fixtures
 │       ├── hooks/            # Hook tests
 │       └── components/       # Component tests
 ├── docs/                      # Documentation

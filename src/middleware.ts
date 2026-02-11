@@ -1,29 +1,15 @@
-import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { decodeJwt, isTokenExpired } from '@/lib/auth/jwt-utils'
 
 export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
+  // Get access token from cookie or header
+  const token = request.cookies.get('access_token')?.value ||
+    request.headers.get('Authorization')?.replace('Bearer ', '')
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({ request })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          )
-        },
-      },
-    }
-  )
-
-  const { data: { session } } = await supabase.auth.getSession()
+  // Decode and validate token
+  const isAuthenticated = token && !isTokenExpired(token)
+  const payload = token ? decodeJwt(token) : null
+  const userRoles = payload?.roles || []
 
   // Build returnUrl from current path
   const returnUrl = encodeURIComponent(
@@ -32,7 +18,7 @@ export async function middleware(request: NextRequest) {
 
   // Protect dashboard routes
   if (request.nextUrl.pathname.startsWith('/dashboard')) {
-    if (!session) {
+    if (!isAuthenticated) {
       return NextResponse.redirect(
         new URL(`/login?returnUrl=${returnUrl}`, request.url)
       )
@@ -41,7 +27,7 @@ export async function middleware(request: NextRequest) {
 
   // Protect my-quests routes
   if (request.nextUrl.pathname.startsWith('/my-quests')) {
-    if (!session) {
+    if (!isAuthenticated) {
       return NextResponse.redirect(
         new URL(`/login?returnUrl=${returnUrl}`, request.url)
       )
@@ -50,7 +36,7 @@ export async function middleware(request: NextRequest) {
 
   // Protect profile route
   if (request.nextUrl.pathname === '/profile') {
-    if (!session) {
+    if (!isAuthenticated) {
       return NextResponse.redirect(
         new URL(`/login?returnUrl=${returnUrl}`, request.url)
       )
@@ -59,7 +45,7 @@ export async function middleware(request: NextRequest) {
 
   // Protect settings routes
   if (request.nextUrl.pathname.startsWith('/settings')) {
-    if (!session) {
+    if (!isAuthenticated) {
       return NextResponse.redirect(
         new URL(`/login?returnUrl=${returnUrl}`, request.url)
       )
@@ -68,32 +54,31 @@ export async function middleware(request: NextRequest) {
 
   // Protect notifications route
   if (request.nextUrl.pathname === '/notifications') {
-    if (!session) {
+    if (!isAuthenticated) {
       return NextResponse.redirect(
         new URL(`/login?returnUrl=${returnUrl}`, request.url)
       )
     }
   }
 
-  // Protect GM routes
+  // Protect GM routes - require GM or admin role
   if (request.nextUrl.pathname.startsWith('/gm')) {
-    if (!session) {
+    if (!isAuthenticated) {
       return NextResponse.redirect(
         new URL(`/login?returnUrl=${returnUrl}`, request.url)
       )
     }
 
-    // Check GM role using has_role function (bypasses RLS issues)
-    const { data: isGM, error: gmError } = await supabase.rpc('has_role', { check_role: 'gm' })
-    const { data: isAdmin, error: adminError } = await supabase.rpc('has_role', { check_role: 'admin' })
+    // Check if user has GM or admin role
+    const hasGMAccess = userRoles.includes('gm') || userRoles.includes('admin')
 
-    if (!isGM && !isAdmin) {
+    if (!hasGMAccess) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }
   }
 
   // Redirect authenticated users away from auth pages
-  if (session && (
+  if (isAuthenticated && (
     request.nextUrl.pathname === '/login' ||
     request.nextUrl.pathname === '/register'
   )) {
@@ -105,7 +90,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(redirectTo, request.url))
   }
 
-  return supabaseResponse
+  return NextResponse.next()
 }
 
 export const config = {

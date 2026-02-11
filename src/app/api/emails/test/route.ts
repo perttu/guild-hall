@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/supabase-stub'
 import { NextResponse } from 'next/server'
 
 // Brand colors from the Guild Hall theme (matching shared email-templates.ts)

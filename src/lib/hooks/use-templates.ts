@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import type { Quest, Objective } from '@/lib/types/quest'
 import type { QuestFormData } from '@/lib/schemas/quest.schema'
 import type { Database } from '@/lib/types/database'

@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase-stub'
 import { useUserTier } from './use-skill-tiers'
 import { useUserStreak } from './use-user-streak'
 import type { EnrichedStats } from '@/lib/types/engagement'
