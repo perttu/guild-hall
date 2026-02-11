@@ -1105,3 +1105,109 @@ class QuestService:
         await self.db.refresh(quest)
 
         return quest
+
+    async def get_evidence_queue(
+        self,
+        user_id: str,
+        quest_filter: UUID | None = None,
+        user_filter: UUID | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, object]], int]:
+        """
+        Get evidence submissions awaiting review (GM only).
+
+        Business Rules:
+        - User must have role='gm' (403 if not)
+        - Returns all UserObjective records with status='submitted'
+        - Includes user details, quest title, objective title
+        - Sorted by submitted_at ascending (FIFO - oldest first)
+        - Supports filtering by quest_id and/or user_id
+        - Supports pagination with limit/offset
+
+        Args:
+            user_id: GM user ID (UUID string)
+            quest_filter: Optional quest UUID to filter by
+            user_filter: Optional user UUID to filter by
+            limit: Number of items per page (max 100)
+            offset: Number of items to skip
+
+        Returns:
+            Tuple of (evidence_items_list, total_count)
+
+        Raises:
+            HTTPException: 403 if user is not GM
+        """
+        user_uuid = UUID(user_id)
+
+        # Verify user is GM
+        user_query = select(User).where(User.id == user_uuid)
+        user_result = await self.db.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if user is None or user.role != "gm":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only GM users can access the evidence review queue",
+            )
+
+        # Build base query for submitted evidence
+        # Join UserObjective -> Objective -> Quest -> User
+        query = (
+            select(
+                UserObjective,
+                Objective.title.label("objective_title"),
+                Quest.id.label("quest_id"),
+                Quest.title.label("quest_title"),
+                User.id.label("submitter_id"),
+                User.display_name.label("submitter_display_name"),
+                User.email.label("submitter_email"),
+            )
+            .join(Objective, UserObjective.objective_id == Objective.id)
+            .join(Quest, Objective.quest_id == Quest.id)
+            .join(User, UserObjective.user_id == User.id)
+            .where(UserObjective.status == "submitted")
+        )
+
+        # Apply filters
+        if quest_filter is not None:
+            query = query.where(Quest.id == quest_filter)
+
+        if user_filter is not None:
+            query = query.where(UserObjective.user_id == user_filter)
+
+        # Get total count matching filters
+        count_query = select(func.count()).select_from(query.subquery())
+        total_result = await self.db.execute(count_query)
+        total = total_result.scalar_one()
+
+        # Apply sorting and pagination
+        query = (
+            query.order_by(UserObjective.submitted_at.asc()).limit(limit).offset(offset)
+        )
+
+        # Execute query
+        result = await self.db.execute(query)
+        rows = result.all()
+
+        # Build response items
+        items = []
+        for row in rows:
+            user_objective = row[0]
+            item = {
+                "user_id": user_objective.user_id,
+                "objective_id": user_objective.objective_id,
+                "quest_id": row.quest_id,
+                "quest_title": row.quest_title,
+                "objective_title": row.objective_title,
+                "evidence": user_objective.evidence,
+                "submitted_at": user_objective.submitted_at,
+                "user": {
+                    "id": row.submitter_id,
+                    "display_name": row.submitter_display_name,
+                    "email": row.submitter_email,
+                },
+            }
+            items.append(item)
+
+        return items, total

@@ -399,3 +399,56 @@ class QuestUpdateRequest(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class EvidenceSubmitterResponse(BaseModel):
+    """Response schema for user who submitted evidence."""
+
+    id: UUID = Field(..., description="User UUID")
+    display_name: str | None = Field(None, description="User display name")
+    email: str = Field(..., description="User email")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class EvidenceQueueItemResponse(BaseModel):
+    """Response schema for a single item in the GM evidence review queue."""
+
+    user_id: UUID = Field(..., description="User UUID")
+    objective_id: UUID = Field(..., description="Objective UUID")
+    quest_id: UUID = Field(..., description="Quest UUID")
+    quest_title: str = Field(..., description="Quest title")
+    objective_title: str = Field(..., description="Objective title")
+    evidence: str = Field(..., description="Evidence text submitted by user")
+    submitted_at: datetime = Field(
+        ..., description="Timestamp when evidence was submitted"
+    )
+    user: EvidenceSubmitterResponse = Field(
+        ..., description="User who submitted evidence"
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class EvidenceQueueResponse(BaseModel):
+    """Response schema for paginated evidence review queue."""
+
+    items: list[EvidenceQueueItemResponse] = Field(
+        ..., description="List of evidence submissions awaiting review"
+    )
+    total: int = Field(
+        ..., description="Total number of evidence submissions matching filters"
+    )
+    limit: int = Field(..., description="Number of items per page")
+    offset: int = Field(..., description="Number of items skipped")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True

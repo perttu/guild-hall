@@ -2,11 +2,13 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user, get_db
 from app.schemas.quest import (
+    EvidenceQueueItemResponse,
+    EvidenceQueueResponse,
     QuestCreateRequest,
     QuestCreateResponse,
     QuestDetailResponse,
@@ -310,3 +312,70 @@ async def archive_quest(
     }
 
     return QuestDetailResponse.model_validate(quest_dict)
+
+
+@router.get(
+    "/evidence/queue",
+    response_model=EvidenceQueueResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get evidence review queue (GM only)",
+    responses={
+        200: {"description": "Evidence queue retrieved successfully"},
+        403: {"description": "User is not a GM"},
+    },
+)
+async def get_evidence_queue(
+    quest_id: UUID | None = Query(None, description="Filter by quest UUID"),
+    user_id: UUID | None = Query(None, description="Filter by user UUID"),
+    limit: int = Query(20, ge=1, le=100, description="Number of items per page"),
+    offset: int = Query(0, ge=0, description="Number of items to skip"),
+    db: AsyncSession = Depends(get_db),
+    current_user_id: str = Depends(get_current_user),
+) -> EvidenceQueueResponse:
+    """
+    Get evidence submissions awaiting review (GM users only).
+
+    Authorization:
+    - Requires authentication (JWT token)
+    - User must have role='gm' (returns 403 if not)
+
+    Business Rules:
+    - Returns all UserObjective records with status='submitted'
+    - Includes user details, quest title, objective title for context
+    - Sorted by submitted_at ascending (FIFO - oldest first)
+    - Supports filtering by quest_id and/or user_id
+    - Supports pagination with limit/offset
+
+    Query Parameters:
+    - quest_id: Optional filter by quest UUID
+    - user_id: Optional filter by user UUID
+    - limit: Number of items per page (default 20, max 100)
+    - offset: Number of items to skip (default 0)
+
+    Returns:
+    - Paginated list of evidence submissions with user, quest, and objective context
+    - Total count of items matching filters
+
+    Raises:
+    - 403 Forbidden: User is not a GM
+    """
+    service = QuestService(db)
+
+    # Get evidence queue with filters
+    items_data, total = await service.get_evidence_queue(
+        user_id=current_user_id,
+        quest_filter=quest_id,
+        user_filter=user_id,
+        limit=limit,
+        offset=offset,
+    )
+
+    # Convert dict items to Pydantic models
+    items = [EvidenceQueueItemResponse.model_validate(item) for item in items_data]
+
+    return EvidenceQueueResponse(
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
