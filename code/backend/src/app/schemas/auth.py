@@ -36,7 +36,8 @@ class UserResponse(BaseModel):
     email: str = Field(..., description="User email")
     display_name: str | None = Field(None, description="Display name")
     avatar_url: str | None = Field(None, description="Avatar URL")
-    role: str = Field(..., description="User role")
+    role: str = Field(..., description="User role (legacy field)")
+    roles: list[str] = Field(default_factory=list, description="User roles array")
     points: int = Field(..., description="Gamification points")
     created_at: datetime = Field(..., description="Account creation timestamp")
 
@@ -53,3 +54,13 @@ class AuthToken(BaseModel):
     refresh_token: str = Field(..., description="JWT refresh token")
     token_type: str = Field(default="bearer", description="Token type")
     user: UserResponse = Field(..., description="User information")
+
+
+class RoleAssignmentRequest(BaseModel):
+    """Role assignment request schema."""
+
+    role: str = Field(
+        ...,
+        description="Role to assign (user|gm|admin)",
+        pattern="^(user|gm|admin)$",
+    )

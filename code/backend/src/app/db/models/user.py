@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from app.db.models.skill_tier import SkillTier
     from app.db.models.user_achievement import UserAchievement
     from app.db.models.user_objective import UserObjective
+    from app.db.models.user_role import UserRole
 
 
 class User(Base, UUIDMixin, TimestampMixin):
@@ -52,6 +53,12 @@ class User(Base, UUIDMixin, TimestampMixin):
     )
     notifications: Mapped[list["Notification"]] = relationship(
         "Notification", back_populates="user", cascade="all, delete-orphan"
+    )
+    user_roles: Mapped[list["UserRole"]] = relationship(
+        "UserRole",
+        foreign_keys="UserRole.user_id",
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
 
     # Indexes

@@ -147,11 +147,14 @@ class QuestService:
                     detail="Draft quests are only accessible to GM users",
                 )
 
-            # Load user to check role
-            user_result = await self.db.execute(select(User).where(User.id == user_id))
-            user = user_result.scalar_one_or_none()
+            # Load user and check role using RoleService
+            from app.services.role import RoleService
 
-            if user is None or user.role != "gm":
+            user_uuid = UUID(user_id)
+            role_service = RoleService(self.db)
+            is_gm = await role_service.is_gm(user_uuid)
+
+            if not is_gm:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Draft quests are only accessible to GM users",
@@ -653,17 +656,7 @@ class QuestService:
         """
         user_uuid = UUID(user_id)
 
-        # Verify user is GM
-        user_query = select(User).where(User.id == user_uuid)
-        user_result = await self.db.execute(user_query)
-        user = user_result.scalar_one_or_none()
-
-        if user is None or user.role != "gm":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only GM users can create quests",
-            )
-
+        # Note: GM role check is done at endpoint level via require_gm dependency
         # Verify category exists before creating quest
         from app.db.models.category import Category
 
@@ -888,17 +881,7 @@ class QuestService:
         """
         user_uuid = UUID(user_id)
 
-        # Verify user is GM
-        user_query = select(User).where(User.id == user_uuid)
-        user_result = await self.db.execute(user_query)
-        user = user_result.scalar_one_or_none()
-
-        if user is None or user.role != "gm":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only GM users can update quests",
-            )
-
+        # Note: GM role check is done at endpoint level via require_gm dependency
         # Load quest
         query = (
             select(Quest)
@@ -986,17 +969,7 @@ class QuestService:
         """
         user_uuid = UUID(user_id)
 
-        # Verify user is GM
-        user_query = select(User).where(User.id == user_uuid)
-        user_result = await self.db.execute(user_query)
-        user = user_result.scalar_one_or_none()
-
-        if user is None or user.role != "gm":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only GM users can publish quests",
-            )
-
+        # Note: GM role check is done at endpoint level via require_gm dependency
         # Load quest
         query = (
             select(Quest)
@@ -1054,17 +1027,7 @@ class QuestService:
         """
         user_uuid = UUID(user_id)
 
-        # Verify user is GM
-        user_query = select(User).where(User.id == user_uuid)
-        user_result = await self.db.execute(user_query)
-        user = user_result.scalar_one_or_none()
-
-        if user is None or user.role != "gm":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only GM users can archive quests",
-            )
-
+        # Note: GM role check is done at endpoint level via require_gm dependency
         # Load quest
         query = (
             select(Quest)
@@ -1140,17 +1103,7 @@ class QuestService:
         """
         user_uuid = UUID(user_id)
 
-        # Verify user is GM
-        user_query = select(User).where(User.id == user_uuid)
-        user_result = await self.db.execute(user_query)
-        user = user_result.scalar_one_or_none()
-
-        if user is None or user.role != "gm":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only GM users can access the evidence review queue",
-            )
-
+        # Note: GM role check is done at endpoint level via require_gm dependency
         # Build base query for submitted evidence
         # Join UserObjective -> Objective -> Quest -> User
         query = (
@@ -1241,17 +1194,7 @@ class QuestService:
         """
         user_uuid = UUID(user_id)
 
-        # Verify user is GM
-        user_query = select(User).where(User.id == user_uuid)
-        user_result = await self.db.execute(user_query)
-        user = user_result.scalar_one_or_none()
-
-        if user is None or user.role != "gm":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only GM users can approve evidence",
-            )
-
+        # Note: GM role check is done at endpoint level via require_gm dependency
         # Load UserObjective with objective relationship
         user_objective_query = (
             select(UserObjective)
@@ -1348,17 +1291,7 @@ class QuestService:
         """
         user_uuid = UUID(user_id)
 
-        # Verify user is GM
-        user_query = select(User).where(User.id == user_uuid)
-        user_result = await self.db.execute(user_query)
-        user = user_result.scalar_one_or_none()
-
-        if user is None or user.role != "gm":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only GM users can reject evidence",
-            )
-
+        # Note: GM role check is done at endpoint level via require_gm dependency
         # Validate feedback is provided
         if not feedback or not feedback.strip():
             raise HTTPException(

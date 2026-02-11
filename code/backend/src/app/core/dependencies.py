@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncGenerator
 
-from fastapi import HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -119,3 +119,91 @@ def get_current_user_optional(request: Request) -> str | None:
         >>>     return quest
     """
     return getattr(request.state, "user_id", None)
+
+
+async def require_admin(
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> str:
+    """
+    Verify user has admin role.
+
+    Dependency function for admin-only endpoints. Checks if authenticated user
+    has 'admin' role in user_roles table.
+
+    Args:
+        db: Database session
+        user_id: User ID from authentication (via get_current_user)
+
+    Returns:
+        User ID (UUID string) if admin check passes
+
+    Raises:
+        HTTPException: 403 if user does not have admin role
+
+    Example:
+        >>> @app.post("/api/v1/admin/users/{user_id}/roles")
+        >>> async def assign_role(user_id_param: UUID, current_user_id: str = Depends(require_admin)):
+        >>>     # Only admins can access this endpoint
+        >>>     return {"status": "ok"}
+    """
+    from uuid import UUID
+
+    from app.services.role import RoleService
+
+    user_uuid = UUID(user_id)
+    role_service = RoleService(db)
+
+    is_admin = await role_service.is_admin(user_uuid)
+
+    if not is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role required to access this endpoint",
+        )
+
+    return user_id
+
+
+async def require_gm(
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> str:
+    """
+    Verify user has GM or admin role.
+
+    Dependency function for GM-only endpoints. Checks if authenticated user
+    has 'gm' or 'admin' role in user_roles table.
+
+    Args:
+        db: Database session
+        user_id: User ID from authentication (via get_current_user)
+
+    Returns:
+        User ID (UUID string) if GM check passes
+
+    Raises:
+        HTTPException: 403 if user does not have GM or admin role
+
+    Example:
+        >>> @app.post("/api/v1/gm/quests")
+        >>> async def create_quest(quest_data: QuestCreate, current_user_id: str = Depends(require_gm)):
+        >>>     # Only GMs and admins can access this endpoint
+        >>>     return {"status": "ok"}
+    """
+    from uuid import UUID
+
+    from app.services.role import RoleService
+
+    user_uuid = UUID(user_id)
+    role_service = RoleService(db)
+
+    is_gm = await role_service.is_gm(user_uuid)
+
+    if not is_gm:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="GM or admin role required to access this endpoint",
+        )
+
+    return user_id

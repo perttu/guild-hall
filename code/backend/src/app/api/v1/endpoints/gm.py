@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_user, get_db
+from app.core.dependencies import get_db, require_gm
 from app.schemas.quest import (
     EvidenceQueueItemResponse,
     EvidenceQueueResponse,
@@ -36,7 +36,7 @@ router = APIRouter()
 async def create_quest(
     quest_data: QuestCreateRequest,
     db: AsyncSession = Depends(get_db),
-    user_id: str = Depends(get_current_user),
+    user_id: str = Depends(require_gm),
 ) -> QuestCreateResponse:
     """
     Create a new quest with objectives (GM users only).
@@ -127,7 +127,7 @@ async def update_quest(
     quest_id: UUID,
     quest_data: QuestUpdateRequest,
     db: AsyncSession = Depends(get_db),
-    user_id: str = Depends(get_current_user),
+    user_id: str = Depends(require_gm),
 ) -> QuestDetailResponse:
     """
     Update a quest (GM users only, draft quests only).
@@ -210,7 +210,7 @@ async def update_quest(
 async def publish_quest(
     quest_id: UUID,
     db: AsyncSession = Depends(get_db),
-    user_id: str = Depends(get_current_user),
+    user_id: str = Depends(require_gm),
 ) -> QuestDetailResponse:
     """
     Publish a quest (draft -> published).
@@ -273,7 +273,7 @@ async def publish_quest(
 async def archive_quest(
     quest_id: UUID,
     db: AsyncSession = Depends(get_db),
-    user_id: str = Depends(get_current_user),
+    user_id: str = Depends(require_gm),
 ) -> QuestDetailResponse:
     """
     Archive a quest.
@@ -337,7 +337,7 @@ async def get_evidence_queue(
     limit: int = Query(20, ge=1, le=100, description="Number of items per page"),
     offset: int = Query(0, ge=0, description="Number of items to skip"),
     db: AsyncSession = Depends(get_db),
-    current_user_id: str = Depends(get_current_user),
+    current_user_id: str = Depends(require_gm),
 ) -> EvidenceQueueResponse:
     """
     Get evidence submissions awaiting review (GM users only).
@@ -409,7 +409,7 @@ async def approve_evidence(
     user_id: UUID,
     objective_id: UUID,
     db: AsyncSession = Depends(get_db),
-    current_user_id: str = Depends(get_current_user),
+    current_user_id: str = Depends(require_gm),
 ) -> EvidenceReviewResponse:
     """
     Approve submitted evidence and unlock dependent objectives (GM users only).
@@ -472,7 +472,7 @@ async def reject_evidence(
     objective_id: UUID,
     reject_data: RejectEvidenceRequest,
     db: AsyncSession = Depends(get_db),
-    current_user_id: str = Depends(get_current_user),
+    current_user_id: str = Depends(require_gm),
 ) -> EvidenceReviewResponse:
     """
     Reject submitted evidence with feedback (GM users only).

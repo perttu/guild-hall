@@ -1,0 +1,37 @@
+## Socratic Analysis: US-035
+
+Preconditions:
+- Remote Supabase database running with user_roles table (user_id UUID FK, role VARCHAR CHECK('user'|'gm'|'admin'))
+- FastAPI backend with JWT authentication middleware setting request.state.user_id
+- Admin user exists in database with 'admin' role in user_roles table
+- users table exists with id column (UUID)
+
+False-green risks:
+1. Admin endpoint returns 200 but doesn't write to database due to missing commit/flush - role assignment looks successful but isn't persisted
+2. Middleware loads roles from database but caches them incorrectly - subsequent role checks use stale data after role assignment
+3. Role check middleware queries user_roles but doesn't handle case where no roles exist - returns 500 instead of 403 for users with no role records
+4. UserResponse schema includes roles field but serialization fails due to incorrect JOIN or missing relationship - returns 200 with roles always empty array
+5. Case sensitivity in role comparison ('gm' vs 'GM') causes false negatives in permission checks
+
+Required proofs:
+- POST /api/v1/admin/users/{user_id}/roles returns 200 with UserResponse containing roles array with newly assigned role
+- Database SELECT FROM user_roles WHERE user_id=X shows record with correct role value
+- Subsequent POST /api/v1/gm/quests with GM user's JWT returns 201 (proves middleware accepts GM role)
+- POST /api/v1/admin/users/{user_id}/roles with non-admin JWT returns 403 Forbidden
+- GET /api/v1/users/me with GM user returns UserResponse with roles=['gm'] in array
+
+Negative behavior:
+- Non-admin attempting POST /api/v1/admin/users/{user_id}/roles gets 403 Forbidden with error message "Admin role required"
+- User without GM/admin role attempting POST /api/v1/gm/quests gets 403 Forbidden with error message "GM or admin role required"
+- Request with missing/expired JWT gets 401 Unauthorized from auth middleware
+- POST /api/v1/admin/users/{user_id}/roles with invalid role value ('superuser') returns 400 Bad Request due to CHECK constraint
+- POST /api/v1/admin/users/{non_existent_id}/roles returns 404 Not Found "User not found"
+
+Contracts:
+- Auth middleware provides request.state.user_id (UUID string) from JWT sub claim
+- Database schema: user_roles(id UUID PK, user_id UUID FK users(id) ON DELETE CASCADE, role VARCHAR CHECK IN ('user','gm','admin'), granted_by UUID FK users(id), granted_at TIMESTAMPTZ, UNIQUE(user_id, role))
+- Database schema: users(id UUID PK, email VARCHAR, ...)
+- JWT token decoded by verify_token(token) returns user_id string
+- HTTP status codes: 200 OK for success, 400 Bad Request for validation errors, 401 Unauthorized for auth failures, 403 Forbidden for permission denied, 404 Not Found for missing resources
+- Role values are lowercase strings: 'user', 'gm', 'admin'
+- UserResponse Pydantic schema includes roles: list[str] field
