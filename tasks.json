@@ -379,14 +379,11 @@
       "kind": "story",
       "title": "GM Quest Creation Endpoint",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-030"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770803933-1492"
-      ]
+      }
     },
     {
       "id": "US-031",
