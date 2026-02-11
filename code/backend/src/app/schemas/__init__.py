@@ -9,6 +9,8 @@ from app.schemas.auth import (
 )
 from app.schemas.quest import (
     CategoryResponse,
+    LeaderboardEntryResponse,
+    LeaderboardResponse,
     QuestListResponse,
     QuestResponse,
 )
@@ -22,4 +24,6 @@ __all__ = [
     "CategoryResponse",
     "QuestListResponse",
     "QuestResponse",
+    "LeaderboardEntryResponse",
+    "LeaderboardResponse",
 ]

@@ -3749,3 +3749,93 @@ Completed and merged
 - Auth dependency: `get_current_user` from `app.core.dependencies` returns user_id string
 - Response schema: Array of objects with achievement details + unlocked_at timestamp
 
+
+## 2026-02-11 11:14 - US-024
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-025
+
+**Preconditions:**
+- Remote Supabase database with users, privacy_settings, user_quests, user_achievements tables
+- FastAPI backend service running
+- JWT authentication middleware active
+- Database leaderboard view exists (migration 060)
+
+**False-green risks:**
+1. Tests pass but privacy filter is broken - users with show_on_leaderboard=false still appear in results
+2. Tests pass but rank calculation fails on ties - users with same points get different ranks instead of same rank
+3. Tests pass but current_user_rank is incorrect/missing when authenticated user not in top 100 but has points
+4. Tests pass but counts are wrong - quests_completed or achievements_count return incorrect aggregations due to status filter issues
+5. Tests pass with mock data but fail on real DB - period filtering breaks with timezone issues or NULL created_at values
+
+**Required proofs:**
+- GET /api/v1/leaderboard returns 200 with list of LeaderboardEntry objects
+- Response excludes users where privacy_settings.show_on_leaderboard=false
+- Users with same points have identical rank values
+- quests_completed count matches COUNT of user_quests with status='completed'
+- achievements_count matches COUNT of user_achievements for that user
+- When authenticated, current_user_rank field present with correct rank or null
+- Period filter (all_time|month|week) correctly filters by user points earned in timeframe
+
+**Negative behavior:**
+- Without privacy filtering: private users appear in leaderboard (privacy violation)
+- Without tie handling: users with same points get sequential ranks (rank 5,6 instead of 5,5)
+- Without authentication: current_user_rank field missing (breaks client expectations)
+- With bad period param: 400 error with validation message
+
+**Contracts:**
+- privacy_settings.show_on_leaderboard: boolean (NOT NULL, defaults true per migration 003)
+- privacy_settings.profile_public: boolean (NOT NULL, defaults true)
+- users.points: integer (NOT NULL, defaults 0, has index idx_users_points)
+- user_quests.status: text (completed|accepted|in_progress|abandoned)
+- user_achievements.unlocked_at: timestamptz
+- JWT middleware provides user_id as optional (Depends with default None for public endpoints)
+- Period filter enum matches: all_time, month, week
+---
+
+## 2026-02-11 - US-025 Implementation
+
+**Files Created:**
+- `src/app/services/leaderboard.py` - LeaderboardService with get_leaderboard method
+- `src/app/api/v1/endpoints/leaderboard.py` - GET /api/v1/leaderboard endpoint
+- `tests/integration/api/test_leaderboard.py` - 12 comprehensive integration tests
+
+**Files Modified:**
+- `src/app/schemas/quest.py` - Added LeaderboardEntryResponse, LeaderboardResponse schemas
+- `src/app/schemas/__init__.py` - Exported new schemas
+- `src/app/services/__init__.py` - Exported LeaderboardService
+- `src/app/api/v1/__init__.py` - Registered leaderboard router
+
+**Implementation Details:**
+- Uses raw SQL for privacy filtering (JOIN privacy_settings)
+- RANK() window function handles ties correctly (same points = same rank)
+- LEFT JOIN for quests_completed and achievements_count (handles users with 0)
+- Returns top 100 users sorted by points descending
+- Calculates current_user_rank separately for authenticated users (even if not in top 100)
+- Query parameter validation for period (all_time|month|week) via FastAPI pattern match
+- Public endpoint with optional authentication (get_current_user_optional)
+
+**Test Coverage:**
+1. Empty leaderboard returns empty list
+2. Users sorted by points descending
+3. Privacy filtering (excludes show_on_leaderboard=false)
+4. Tie handling (same points = same rank, next rank skips)
+5. Quests completed count accuracy (status='completed' only)
+6. Achievements count accuracy
+7. Authenticated current_user_rank included
+8. Unauthenticated current_user_rank is null
+9. Invalid period returns 422 validation error
+10. All required fields present in response
+11. Respects limit of 100 entries
+12. Current user rank correct when not in top 100
+
+**Quality Gates Passed:**
+- Ruff linter: No errors (F, E checks)
+- Mypy: No type errors
+- All imports successful
+- FastAPI dependency pattern follows codebase conventions
+
+Status: IMPLEMENTATION COMPLETE, READY FOR QUALITY GATES
+---

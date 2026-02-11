@@ -263,3 +263,38 @@ class UserAchievementResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class LeaderboardEntryResponse(BaseModel):
+    """Response schema for leaderboard entry."""
+
+    rank: int = Field(
+        ..., description="User rank on leaderboard (1-based, handles ties)"
+    )
+    user_id: UUID = Field(..., description="User UUID")
+    display_name: str | None = Field(None, description="User display name")
+    avatar_url: str | None = Field(None, description="User avatar URL")
+    points: int = Field(..., description="Total points earned")
+    quests_completed: int = Field(..., description="Number of quests completed")
+    achievements_count: int = Field(..., description="Number of achievements unlocked")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class LeaderboardResponse(BaseModel):
+    """Response schema for leaderboard with optional current user rank."""
+
+    entries: list[LeaderboardEntryResponse] = Field(
+        ..., description="Leaderboard entries"
+    )
+    current_user_rank: int | None = Field(
+        None, description="Current user's rank (only if authenticated)"
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
