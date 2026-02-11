@@ -455,8 +455,8 @@
       "kind": "story",
       "title": "User Profile Endpoints (Get and Update)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-036"
       }

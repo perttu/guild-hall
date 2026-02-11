@@ -3,9 +3,12 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_current_user, get_db
+from app.db.models import User, UserAchievement, UserQuest, UserStreak
 from app.schemas.quest import (
     MyQuestResponse,
     ObjectiveProgressResponse,
@@ -14,10 +17,194 @@ from app.schemas.quest import (
     UserAchievementResponse,
     UserObjectiveResponse,
 )
+from app.schemas.user import ProfileResponse, ProfileUpdate
 from app.services.achievement import AchievementService
 from app.services.quest import QuestService
 
 router = APIRouter()
+
+
+@router.get(
+    "/profile",
+    response_model=ProfileResponse,
+    summary="Get user profile",
+    responses={
+        200: {"description": "User profile with statistics"},
+        401: {"description": "Unauthorized - authentication required"},
+    },
+)
+async def get_user_profile(
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> ProfileResponse:
+    """
+    Get authenticated user's profile with statistics.
+
+    Returns:
+    - User profile: id, email, display_name, avatar_url, bio, points
+    - Statistics: quests_completed, achievements_count, current_streak, skill_tier
+
+    Authorization:
+    - Requires authentication (JWT token)
+
+    Raises:
+    - 401 Unauthorized: No authentication token provided
+    """
+    user_uuid = UUID(user_id)
+
+    # Get user with tier relationship
+    user_query = (
+        select(User).where(User.id == user_uuid).options(selectinload(User.tier))
+    )
+    user_result = await db.execute(user_query)
+    user = user_result.scalar_one_or_none()
+
+    if user is None:
+        from fastapi import HTTPException, status
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    # Count completed quests
+    quests_completed_query = select(func.count(UserQuest.id)).where(
+        UserQuest.user_id == user_uuid,
+        UserQuest.status == "completed",
+    )
+    quests_completed_result = await db.execute(quests_completed_query)
+    quests_completed = quests_completed_result.scalar_one()
+
+    # Count achievements
+    achievements_count_query = select(func.count(UserAchievement.user_id)).where(
+        UserAchievement.user_id == user_uuid
+    )
+    achievements_count_result = await db.execute(achievements_count_query)
+    achievements_count = achievements_count_result.scalar_one()
+
+    # Get current streak
+    streak_query = select(UserStreak).where(UserStreak.user_id == user_uuid)
+    streak_result = await db.execute(streak_query)
+    streak = streak_result.scalar_one_or_none()
+    current_streak = streak.current_streak if streak else 0
+
+    # Get skill tier name (tier already loaded with selectinload)
+    skill_tier = user.tier.name if user.tier else None
+
+    return ProfileResponse(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        avatar_url=user.avatar_url,
+        bio=user.bio,
+        points=user.points,
+        quests_completed=quests_completed,
+        achievements_count=achievements_count,
+        current_streak=current_streak,
+        skill_tier=skill_tier,
+    )
+
+
+@router.put(
+    "/profile",
+    response_model=ProfileResponse,
+    summary="Update user profile",
+    responses={
+        200: {"description": "Profile updated successfully"},
+        401: {"description": "Unauthorized - authentication required"},
+        422: {"description": "Validation error"},
+    },
+)
+async def update_user_profile(
+    profile_update: ProfileUpdate,
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> ProfileResponse:
+    """
+    Update authenticated user's profile.
+
+    Updateable fields:
+    - display_name
+    - avatar_url
+    - bio
+
+    Protected fields (silently ignored if in request):
+    - email, points, id, created_at
+
+    Authorization:
+    - Requires authentication (JWT token)
+
+    Returns:
+    - Updated user profile with statistics
+
+    Raises:
+    - 401 Unauthorized: No authentication token provided
+    """
+    user_uuid = UUID(user_id)
+
+    # Get user
+    user_result = await db.execute(select(User).where(User.id == user_uuid))
+    user = user_result.scalar_one_or_none()
+
+    if user is None:
+        from fastapi import HTTPException, status
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    # Update only allowed fields (silently ignore protected fields)
+    if profile_update.display_name is not None:
+        user.display_name = profile_update.display_name
+    if profile_update.avatar_url is not None:
+        user.avatar_url = profile_update.avatar_url
+    if profile_update.bio is not None:
+        user.bio = profile_update.bio
+
+    # Commit changes
+    await db.commit()
+    await db.refresh(user)
+
+    # Get statistics for response (same as GET endpoint)
+    quests_completed_query = select(func.count(UserQuest.id)).where(
+        UserQuest.user_id == user_uuid,
+        UserQuest.status == "completed",
+    )
+    quests_completed_result = await db.execute(quests_completed_query)
+    quests_completed = quests_completed_result.scalar_one()
+
+    achievements_count_query = select(func.count(UserAchievement.user_id)).where(
+        UserAchievement.user_id == user_uuid
+    )
+    achievements_count_result = await db.execute(achievements_count_query)
+    achievements_count = achievements_count_result.scalar_one()
+
+    streak_query = select(UserStreak).where(UserStreak.user_id == user_uuid)
+    streak_result = await db.execute(streak_query)
+    streak = streak_result.scalar_one_or_none()
+    current_streak = streak.current_streak if streak else 0
+
+    # Get skill tier (reload user with tier)
+    user_with_tier_query = (
+        select(User).where(User.id == user_uuid).options(selectinload(User.tier))
+    )
+    user_with_tier_result = await db.execute(user_with_tier_query)
+    user_with_tier = user_with_tier_result.scalar_one()
+    skill_tier = user_with_tier.tier.name if user_with_tier.tier else None
+
+    return ProfileResponse(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        avatar_url=user.avatar_url,
+        bio=user.bio,
+        points=user.points,
+        quests_completed=quests_completed,
+        achievements_count=achievements_count,
+        current_streak=current_streak,
+        skill_tier=skill_tier,
+    )
 
 
 @router.get(

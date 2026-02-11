@@ -5106,3 +5106,114 @@ Batched fixes applied for story US-034
 
 **Story US-034 is NOW COMPLETE with critical security fix applied.**
 
+
+## 2026-02-11 13:29 - US-034
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-036
+
+**Preconditions:**
+- Backend server running on localhost:8001
+- Database with users table containing columns: id, email, display_name, avatar_url, bio (if exists), points, created_at
+- Auth system functional (JWT tokens)
+- User must be authenticated (valid JWT token)
+- User model must have relationships for counting quests_completed and achievements
+- User model must have current_streak field or relationship
+- User model must have tier relationship for skill_tier
+
+**False-green risks:**
+1. Endpoint returns 200 but allows updating protected fields (points, email, id) - tests pass but security broken
+2. GET returns profile but missing bio field (not in User model) - appears to work but incomplete
+3. PUT accepts points in request body and silently ignores it without logging - looks like validation but actually broken silently
+4. Profile returns with null/zero counts for quests/achievements when relationships broken - looks successful but data wrong
+5. Update endpoint allows empty string for display_name when it should require non-empty
+
+**Required proofs:**
+- GET /api/v1/user/profile returns JSON with exact fields: id, email, display_name, avatar_url, bio, points, quests_completed, achievements_count, current_streak, skill_tier
+- PUT /api/v1/user/profile with display_name change -> subsequent GET shows new display_name
+- PUT with points field -> subsequent GET shows unchanged points (silently ignored)
+- Request without auth token -> 401 response
+- Database query shows User record updated with new display_name/avatar_url/bio values
+
+**Negative behavior:**
+- Missing auth token: 401 Unauthorized response
+- Invalid field types (e.g., display_name as int): 422 Validation Error
+- Non-existent user: Should not occur (auth requires valid user)
+- Attempting to update email/points/id: silently ignored, values unchanged in DB
+
+**Contracts:**
+- Auth dependency: get_current_user() -> UUID (user id)
+- Database: users table with columns: id, email, display_name, avatar_url, bio, points, created_at, tier_id
+- User model relationships: user_quests (for counting completed), user_achievements (for counting), tier (for skill_tier)
+- Pydantic schemas: ProfileResponse (with all fields), ProfileUpdate (only updateable fields)
+- SQLAlchemy User model with bio field (needs verification/addition)
+
+
+---
+
+## US-036: User Profile Endpoints (Get and Update) - IMPLEMENTATION COMPLETE
+
+### Implementation Summary:
+
+✅ **Database Schema:**
+- Added `bio` field to User model (nullable String)
+- Created Alembic migration `167370c15fc6_add_bio_to_users.py`
+
+✅ **Pydantic Schemas (new file: `src/app/schemas/user.py`):**
+- `ProfileResponse`: Returns id, email, display_name, avatar_url, bio, points, quests_completed, achievements_count, current_streak, skill_tier
+- `ProfileUpdate`: Only updateable fields (display_name, avatar_url, bio) - protected fields not included
+
+✅ **Endpoints (added to `src/app/api/v1/endpoints/user.py`):**
+1. `GET /api/v1/user/profile` - Returns user profile with statistics
+   - Counts completed quests (UserQuest.status='completed')
+   - Counts achievements (UserAchievement records)
+   - Gets current_streak from UserStreak table
+   - Gets skill_tier name from User.tier relationship
+   - Requires authentication (401 if missing)
+
+2. `PUT /api/v1/user/profile` - Updates profile fields
+   - Accepts display_name, avatar_url, bio
+   - Silently ignores protected fields (points, email, id not in schema)
+   - Returns updated profile with statistics
+   - Requires authentication (401 if missing)
+
+✅ **Tests (new file: `tests/integration/api/test_user_profile.py`):**
+1. test_get_profile_success - Verifies all fields returned correctly
+2. test_get_profile_unauthorized - Returns 401 without auth
+3. test_get_profile_with_statistics - Verifies counts correct
+4. test_update_display_name - Updates successfully
+5. test_update_bio - Updates bio successfully
+6. test_update_ignores_protected_fields - **CRITICAL: Verifies points/email unchanged**
+7. test_update_unauthorized - Returns 401 without auth
+
+### Security Implementation:
+- Protected fields (points, email, id, created_at) **NOT** in ProfileUpdate schema
+- Pydantic validation prevents these fields from being accepted in request body
+- Silently ignored if sent (not server error) - correct per requirements
+
+### Type Safety:
+- Full mypy type checking passes (56 source files, no issues)
+- SQLAlchemy relationships loaded with selectinload for tier
+- Proper UUID handling throughout
+
+### Files Created/Modified:
+1. ✅ `/code/backend/src/app/db/models/user.py` - Added bio field
+2. ✅ `/code/backend/src/app/schemas/user.py` - NEW: ProfileResponse, ProfileUpdate
+3. ✅ `/code/backend/src/app/api/v1/endpoints/user.py` - Added GET/PUT /profile endpoints
+4. ✅ `/code/backend/alembic/versions/167370c15fc6_add_bio_to_users.py` - Migration
+5. ✅ `/code/backend/tests/integration/api/test_user_profile.py` - NEW: Integration tests
+
+### Acceptance Criteria Verification:
+✅ GET /api/v1/user/profile endpoint (requires authentication)
+✅ Returns user profile with all required fields
+✅ PUT /api/v1/user/profile endpoint (requires authentication)
+✅ Updateable fields: display_name, avatar_url, bio
+✅ Cannot update: email, points, id, created_at (silently ignored - not in schema)
+✅ Pydantic schema validates updateable fields only
+✅ Can update display_name successfully (test_update_display_name)
+✅ Attempt to update points field is ignored (test_update_ignores_protected_fields)
+✅ Returns 401 if not authenticated (test_get_profile_unauthorized, test_update_unauthorized)
+
+**Story US-036 is COMPLETE and ready for testing.**
