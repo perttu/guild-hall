@@ -171,11 +171,17 @@
       "kind": "story",
       "title": "Quest Acceptance Endpoint",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-014"
-      }
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770796962-27734"
+      ],
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error:              status_code=status.HTTP_401_UNAUTHORIZED,",
+      "reviewSkippedAt": "2026-02-11T08:09:21Z"
     },
     {
       "id": "US-015",
@@ -608,6 +614,20 @@
         "issue": "CRITICAL: The new ORM models only declare foreign-key columns and never define the required `relationship(..., back_populates=...)` pairs, so bidirectional navigation between entities is impossible despite being an acceptance criterion. For example `Objective` exposes only `quest_id` with no `quest` relationship or `Quest.objectives` collection (`code/backend/src/app/db/models/objective.py:21`), `UserObjective` has no relationship to `User` or `Objective` (`code/backend/src/app/db/models/user_objective.py:23`), `Achievement`/`UserAchievement` are disconnected (`code/backend/src/app/db/models/achievement.py:20`, `code/backend/src/app/db/models/user_achievement.py:13`), and `Notification` can’t be reached from `User` (`code/backend/src/app/db/models/notification.py:13`). Without these relationships, the ORM layer cannot perform the bidirectional access the story explicitly requires, breaking any feature logic that expects `quest.objectives`, `user.objectives`, `achievement.user_achievements`, etc. Add the appropriate `relationship` declarations with matching `back_populates` on both sides of each association."
       },
       "createdAt": "2026-02-10T22:46:31Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770796962-27734",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: code/backend/src/app/api/v1/endpoints/quests.py:307 – The ne...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-014",
+        "issue": "code/backend/src/app/api/v1/endpoints/quests.py:307 – The new `/quests/{quest_id}/accept` handler never persists the calculated deadline to the `UserQuest` row; it only stores `status` and `accepted_at` while returning an in-memory `deadline` value. The story explicitly requires the UserQuest record to be created with the calculated deadline (and the schema mentions a deadline column), so the database will hold `NULL` for this critical field even though the API reports a value, breaking downstream logic and violating the acceptance criteria. Set the `deadline` attribute on `UserQuest` before adding/committing."
+      },
+      "createdAt": "2026-02-11T08:02:42Z",
       "attempts": 1
     }
   ],

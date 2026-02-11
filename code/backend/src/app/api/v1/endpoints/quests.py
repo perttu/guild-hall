@@ -1,5 +1,6 @@
 """Quest endpoints for browsing and filtering published quests."""
 
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -7,9 +8,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.dependencies import get_current_user_optional, get_db
-from app.db.models import Objective, Quest, User
-from app.schemas.quest import QuestDetailResponse, QuestListResponse, QuestResponse
+from app.core.dependencies import get_current_user, get_current_user_optional, get_db
+from app.db.models import Notification, Objective, Quest, User, UserQuest
+from app.schemas.quest import (
+    QuestDetailResponse,
+    QuestListResponse,
+    QuestResponse,
+    UserQuestResponse,
+)
 
 router = APIRouter()
 
@@ -223,3 +229,155 @@ async def get_quest_detail(
     }
 
     return QuestDetailResponse.model_validate(quest_dict)
+
+
+@router.post(
+    "/{quest_id}/accept",
+    response_model=UserQuestResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Accept a quest",
+    responses={
+        200: {"description": "Quest accepted successfully"},
+        400: {
+            "description": "Quest not available, deadline passed, or already accepted"
+        },
+        404: {"description": "Quest not found"},
+    },
+)
+async def accept_quest(
+    quest_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> UserQuestResponse:
+    """
+    Accept a quest and create UserQuest record.
+
+    Business Rules:
+    - Quest must exist and have status='published'
+    - acceptance_deadline must not have passed (if set)
+    - User must not have already accepted this quest
+
+    Creates:
+    - UserQuest record with status='accepted', accepted_at=now(), calculated deadline
+    - Notification for user with type='quest_accepted'
+
+    Returns:
+    - UserQuest with embedded quest details and calculated deadline
+
+    Raises:
+    - 404 Not Found: Quest does not exist
+    - 400 Bad Request: Quest not published, deadline passed, or already accepted
+    """
+    # Load quest with related data
+    query = (
+        select(Quest)
+        .where(Quest.id == quest_id)
+        .options(
+            selectinload(Quest.category),
+            selectinload(Quest.objectives),
+        )
+    )
+    result = await db.execute(query)
+    quest = result.scalar_one_or_none()
+
+    if quest is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Quest with id {quest_id} not found",
+        )
+
+    # Validate quest is published
+    if quest.status != "published":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Quest is not available for acceptance",
+        )
+
+    # Validate acceptance deadline (timezone-aware comparison)
+    if quest.acceptance_deadline is not None:
+        # Get current UTC time (timezone-aware)
+        now_utc = datetime.now(UTC)
+        # Ensure deadline is timezone-aware for comparison
+        deadline = quest.acceptance_deadline
+        if deadline.tzinfo is None:
+            # If stored as naive, assume UTC
+            deadline = deadline.replace(tzinfo=UTC)
+
+        if now_utc > deadline:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Quest acceptance deadline has passed",
+            )
+
+    # Check if user already accepted this quest
+    user_uuid = UUID(user_id)
+    existing_query = select(UserQuest).where(
+        UserQuest.user_id == user_uuid,
+        UserQuest.quest_id == quest_id,
+    )
+    existing_result = await db.execute(existing_query)
+    existing_user_quest = existing_result.scalar_one_or_none()
+
+    if existing_user_quest is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You have already accepted this quest",
+        )
+
+    # Calculate deadline (timezone-aware)
+    accepted_at = datetime.now(UTC)
+    if quest.completion_days is not None:
+        deadline = accepted_at + timedelta(days=quest.completion_days)
+    else:
+        # Default to 30 days if no completion_days specified
+        deadline = accepted_at + timedelta(days=30)
+
+    # Create UserQuest record
+    user_quest = UserQuest(
+        user_id=user_uuid,
+        quest_id=quest_id,
+        status="accepted",
+        accepted_at=accepted_at,
+        deadline=deadline,
+    )
+    db.add(user_quest)
+
+    # Create notification
+    notification = Notification(
+        user_id=user_uuid,
+        type="quest_accepted",
+        message=f"You have accepted the quest: {quest.title}",
+        reference_id=quest_id,
+    )
+    db.add(notification)
+
+    # Commit transaction
+    await db.commit()
+    await db.refresh(user_quest)
+
+    # Build response with quest details
+    sorted_objectives = sorted(quest.objectives, key=lambda obj: obj.order)
+
+    quest_dict = {
+        "id": quest.id,
+        "title": quest.title,
+        "description": quest.description,
+        "points": quest.points,
+        "difficulty": quest.difficulty,
+        "status": quest.status,
+        "category": quest.category,
+        "objectives": sorted_objectives,
+        "acceptance_deadline": quest.acceptance_deadline,
+        "completion_days": quest.completion_days,
+    }
+
+    quest_detail = QuestDetailResponse.model_validate(quest_dict)
+
+    return UserQuestResponse(
+        user_id=user_quest.user_id,
+        quest_id=user_quest.quest_id,
+        status=user_quest.status,
+        accepted_at=user_quest.accepted_at,
+        deadline=deadline,
+        quest=quest_detail,
+    )

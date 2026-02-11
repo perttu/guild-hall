@@ -1,11 +1,14 @@
 """Integration tests for quest endpoints."""
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, hash_password
-from app.db.models import Category, Objective, Quest, User
+from app.db.models import Category, Notification, Objective, Quest, User, UserQuest
 
 
 @pytest.mark.asyncio
@@ -381,3 +384,266 @@ async def test_get_quest_evidence_types(
     assert data["objectives"][2]["evidence_required"] is True
     assert data["objectives"][3]["evidence_type"] == "none"
     assert data["objectives"][3]["evidence_required"] is False
+
+
+@pytest.mark.asyncio
+async def test_accept_quest_success(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test accepting a quest successfully creates UserQuest and Notification."""
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create published quest with completion_days
+    quest = Quest(
+        title="Test Quest",
+        description="Quest to accept",
+        points=100,
+        difficulty="medium",
+        status="published",
+        completion_days=7,
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Create an objective
+    obj = Objective(
+        quest_id=quest.id,
+        title="Complete this",
+        evidence_required=False,
+        evidence_type="none",
+        order=1,
+    )
+    db_session.add(obj)
+    await db_session.commit()
+
+    # Accept quest
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/quests/{quest.id}/accept",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify response structure
+    assert data["user_id"] == str(user.id)
+    assert data["quest_id"] == str(quest.id)
+    assert data["status"] == "accepted"
+    assert "accepted_at" in data
+    assert "deadline" in data
+
+    # Verify quest details are embedded
+    assert data["quest"]["title"] == "Test Quest"
+    assert data["quest"]["points"] == 100
+    assert len(data["quest"]["objectives"]) == 1
+
+    # Verify deadline calculation (should be accepted_at + 7 days)
+    accepted_at = datetime.fromisoformat(data["accepted_at"].replace("Z", "+00:00"))
+    deadline = datetime.fromisoformat(data["deadline"].replace("Z", "+00:00"))
+    delta = deadline - accepted_at
+    assert delta.days == 7
+
+    # Verify UserQuest created in database
+    user_quest_query = select(UserQuest).where(
+        UserQuest.user_id == user.id,
+        UserQuest.quest_id == quest.id,
+    )
+    result = await db_session.execute(user_quest_query)
+    user_quest = result.scalar_one_or_none()
+
+    assert user_quest is not None
+    assert user_quest.status == "accepted"
+    assert user_quest.accepted_at is not None
+
+    # Verify Notification created in database
+    notification_query = select(Notification).where(
+        Notification.user_id == user.id,
+        Notification.type == "quest_accepted",
+        Notification.reference_id == quest.id,
+    )
+    notif_result = await db_session.execute(notification_query)
+    notification = notif_result.scalar_one_or_none()
+
+    assert notification is not None
+    assert "accepted the quest" in notification.message.lower()
+
+
+@pytest.mark.asyncio
+async def test_accept_quest_already_accepted_returns_400(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test accepting an already-accepted quest returns 400 error."""
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create published quest
+    quest = Quest(
+        title="Test Quest",
+        points=50,
+        difficulty="easy",
+        status="published",
+        completion_days=5,
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # User already accepted this quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+    )
+    db_session.add(user_quest)
+    await db_session.commit()
+
+    # Try to accept again
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/quests/{quest.id}/accept",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+    assert "already accepted" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_accept_quest_deadline_passed_returns_400(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test accepting quest with passed acceptance_deadline returns 400."""
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create quest with expired acceptance_deadline
+    expired_deadline = datetime.now(UTC) - timedelta(days=1)
+    quest = Quest(
+        title="Expired Quest",
+        points=50,
+        difficulty="easy",
+        status="published",
+        acceptance_deadline=expired_deadline,
+        completion_days=5,
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Try to accept
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/quests/{quest.id}/accept",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+    assert "deadline has passed" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_accept_quest_not_published_returns_400(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test accepting draft/archived quest returns 400."""
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create draft quest
+    quest = Quest(
+        title="Draft Quest",
+        points=50,
+        difficulty="easy",
+        status="draft",
+        completion_days=5,
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Try to accept
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/quests/{quest.id}/accept",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+    assert "not available" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_accept_nonexistent_quest_returns_404(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test accepting non-existent quest returns 404."""
+    # Create user
+    user = User(
+        email="user@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Test User",
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.commit()
+
+    # Try to accept non-existent quest
+    fake_uuid = "00000000-0000-0000-0000-000000000000"
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.post(
+        f"/api/v1/quests/{fake_uuid}/accept",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
+    assert "not found" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_accept_quest_without_auth_returns_401(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test accepting quest without authentication returns 401."""
+    # Create published quest
+    quest = Quest(
+        title="Test Quest",
+        points=50,
+        difficulty="easy",
+        status="published",
+        completion_days=5,
+    )
+    db_session.add(quest)
+    await db_session.commit()
+
+    # Try to accept without auth
+    response = await async_client.post(f"/api/v1/quests/{quest.id}/accept")
+
+    assert response.status_code == 401

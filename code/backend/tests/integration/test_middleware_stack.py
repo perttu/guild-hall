@@ -311,7 +311,9 @@ async def test_rate_limit_fails_open_when_redis_unavailable() -> None:
 
 
 @patch("app.core.logging_middleware.logger")
-def test_logging_middleware_logs_requests(mock_logger, client: TestClient) -> None:
+def test_logging_middleware_logs_requests(
+    mock_logger: AsyncMock, client: TestClient
+) -> None:
     """
     Test: Structured logging middleware logs each request.
 
@@ -348,7 +350,9 @@ def test_logging_middleware_logs_requests(mock_logger, client: TestClient) -> No
 
 
 @patch("app.core.logging_middleware.logger")
-def test_logging_includes_correlation_id(mock_logger, client: TestClient) -> None:
+def test_logging_includes_correlation_id(
+    mock_logger: AsyncMock, client: TestClient
+) -> None:
     """
     Test: Logged correlation_id matches response header.
 

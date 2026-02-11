@@ -90,3 +90,22 @@ class QuestDetailResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class UserQuestResponse(BaseModel):
+    """UserQuest response schema for quest acceptance."""
+
+    user_id: UUID = Field(..., description="User UUID")
+    quest_id: UUID = Field(..., description="Quest UUID")
+    status: str = Field(
+        ...,
+        description="UserQuest status (accepted|in_progress|completed|abandoned)",
+    )
+    accepted_at: datetime = Field(..., description="Timestamp when quest was accepted")
+    deadline: datetime = Field(..., description="Calculated completion deadline")
+    quest: QuestDetailResponse = Field(..., description="Full quest details")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True

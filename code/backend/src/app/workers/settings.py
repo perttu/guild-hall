@@ -6,17 +6,17 @@ from arq.connections import RedisSettings
 logger = structlog.get_logger(__name__)
 
 
-async def on_startup(ctx: dict) -> None:
+async def on_startup(ctx: dict[str, object]) -> None:
     """Called when the worker starts up."""
     logger.info("Worker starting up")
 
 
-async def on_shutdown(ctx: dict) -> None:
+async def on_shutdown(ctx: dict[str, object]) -> None:
     """Called when the worker shuts down."""
     logger.info("Worker shutting down")
 
 
-async def worker_health_check(ctx: dict) -> str:
+async def worker_health_check(ctx: dict[str, object]) -> str:
     """Simple health check function for the worker.
 
     This ensures ARQ has at least one function registered.

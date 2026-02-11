@@ -66,6 +66,10 @@ class UserQuest(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    deadline: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
 
     # Indexes
     __table_args__ = (
