@@ -134,7 +134,7 @@ export default function SubmitEvidencePage() {
         </CardHeader>
         <CardContent>
           <EvidenceForm
-            userObjectiveId={userObjective.id}
+            objectiveId={userObjective.objective_id}
             evidenceType={objective.evidence_type}
             onSuccess={handleSuccess}
             onCancel={handleCancel}

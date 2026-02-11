@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { ObjectiveItem } from './objective-item'
 import {
-  useObjectives,
+  useGMObjectives,
   useCreateObjective,
   useUpdateObjective,
   useDeleteObjective,
   useReorderObjectives,
-} from '@/lib/hooks/use-objectives'
+} from '@/lib/hooks/use-gm-objectives'
 import type { ObjectiveFormData } from '@/lib/schemas/quest.schema'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -39,7 +39,7 @@ function ObjectivesSkeleton() {
 }
 
 export function ObjectiveEditor({ questId, className }: ObjectiveEditorProps) {
-  const { data: objectives, isLoading, error } = useObjectives(questId)
+  const { data: objectives, isLoading, error } = useGMObjectives(questId)
   const createObjective = useCreateObjective()
   const updateObjective = useUpdateObjective()
   const deleteObjective = useDeleteObjective()

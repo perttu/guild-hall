@@ -550,7 +550,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-043"
+        "storyId": "US-043",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -558,11 +560,17 @@
       "kind": "story",
       "title": "Replace Objective and Evidence Hooks",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-044"
-      }
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770818152-19595"
+      ],
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error:  * - Token refresh on 401 responses",
+      "reviewSkippedAt": "2026-02-11T14:07:07Z"
     },
     {
       "id": "US-045",
@@ -905,6 +913,20 @@
       },
       "createdAt": "2026-02-11T13:38:10Z",
       "attempts": 0
+    },
+    {
+      "id": "FIX-REVIEW-1770818152-19595",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Evidence submission now always fails: the evidence page stil...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-044",
+        "issue": "Evidence submission now always fails: the evidence page still passes the user_objectives row id into `useSubmitEvidence` (`src/app/(dashboard)/my-quests/[id]/evidence/[objectiveId]/page.tsx:48-141` → `src/components/my-quests/evidence-form.tsx:18-70`), but the new API expects the objective UUID. The hook blindly posts `/user/objectives/${userObjectiveId}/submit` (`src/lib/hooks/use-submit-evidence.ts:39-78`), while the backend endpoint and contract clearly take the objective id (`code/backend/src/app/api/v1/endpoints/user.py:414-475`), and the schema shows `user_objectives.id` != `objective_id` (`src/lib/types/database.ts:552-575`). In production these IDs differ, so every submission will 404 (“Objective … not found”), meaning players can no longer submit evidence and AC is unmet. The updated unit tests now set `userObjectiveId` to `'obj-1'`, i.e. equal to the objective id (`src/tests/hooks/use-submit-evidence.test.ts:42-107`), which masks the regression. Pass the actual objective UUID from the page (e.g. `userObjective.objective_id`) and adjust the hook/tests accordingly."
+      },
+      "createdAt": "2026-02-11T13:55:52Z",
+      "attempts": 1
     }
   ],
   "metrics": {

@@ -1,79 +1,66 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor, act } from '@testing-library/react'
-import {
-  useObjectives,
-  useCreateObjective,
-  useUpdateObjective,
-  useDeleteObjective,
-  useReorderObjectives,
-} from '@/lib/hooks/use-objectives'
+import { renderHook, waitFor } from '@testing-library/react'
+import { useObjectives } from '@/lib/hooks/use-objectives'
 import { createWrapper } from '@/tests/utils/test-utils'
-import type { CreateObjectiveData, ObjectiveFormData } from '@/lib/schemas/quest.schema'
+import type { ObjectiveProgress } from '@/lib/hooks/use-objectives'
 
-// Mock data
-const mockObjectives = [
+// Mock API client - must be defined outside vi.mock to avoid hoisting issues
+vi.mock('@/services/api-client', () => ({
+  apiClient: {
+    get: vi.fn(),
+  },
+  handleApiError: vi.fn((error) => ({
+    message: error.message || 'API error',
+    status: 500,
+  })),
+}))
+
+// Import mocked functions
+import { apiClient } from '@/services/api-client'
+const mockGet = vi.mocked(apiClient.get)
+
+// Mock objective data matching backend API response
+const mockObjectives: ObjectiveProgress[] = [
   {
     id: 'obj-1',
-    quest_id: 'quest-1',
     title: 'Find the dragon lair',
-    description: 'Locate the entrance to the dragon\'s lair',
-    points: 100,
-    display_order: 0,
-    depends_on_id: null,
+    description: "Locate the entrance to the dragon's lair",
     evidence_required: true,
-    evidence_type: 'text' as const,
-    created_at: '2024-01-01T00:00:00.000Z',
-    updated_at: '2024-01-01T00:00:00.000Z',
+    evidence_type: 'text',
+    depends_on_id: null,
+    order: 0,
+    status: 'available',
+    evidence: null,
+    submitted_at: null,
+    reviewed_at: null,
+    feedback: null,
+    is_unlocked: true, // Backend calculates this
   },
   {
     id: 'obj-2',
-    quest_id: 'quest-1',
     title: 'Defeat the dragon',
     description: 'Slay the dragon in combat',
-    points: 300,
-    display_order: 1,
-    depends_on_id: 'obj-1',
     evidence_required: true,
-    evidence_type: 'link' as const,
-    created_at: '2024-01-01T00:00:00.000Z',
-    updated_at: '2024-01-01T00:00:00.000Z',
+    evidence_type: 'link',
+    depends_on_id: 'obj-1',
+    order: 1,
+    status: 'locked',
+    evidence: null,
+    submitted_at: null,
+    reviewed_at: null,
+    feedback: null,
+    is_unlocked: false, // Backend calculates this (dependency not met)
   },
 ]
-
-// Create mock query builder
-function createMockQueryBuilder(data: unknown[] = []) {
-  const builder = {
-    select: vi.fn().mockReturnThis(),
-    insert: vi.fn().mockReturnThis(),
-    update: vi.fn().mockReturnThis(),
-    delete: vi.fn().mockReturnThis(),
-    eq: vi.fn().mockReturnThis(),
-    order: vi.fn().mockResolvedValue({ data, error: null }),
-    single: vi.fn().mockResolvedValue({ data: data[0], error: null }),
-  }
-  return builder
-}
-
-const mockFrom = vi.fn()
-const mockGetUser = vi.fn()
-
-vi.mock('@/lib/supabase/client', () => ({
-  createClient: vi.fn(() => ({
-    from: mockFrom,
-    auth: {
-      getUser: mockGetUser,
-    },
-  })),
-}))
 
 describe('useObjectives', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    const queryBuilder = createMockQueryBuilder(mockObjectives)
-    mockFrom.mockReturnValue(queryBuilder)
   })
 
-  it('should fetch objectives for a quest', async () => {
+  it('should fetch objectives with progress from backend API', async () => {
+    mockGet.mockResolvedValue({ data: mockObjectives })
+
     const { result } = renderHook(() => useObjectives('quest-1'), {
       wrapper: createWrapper(),
     })
@@ -84,12 +71,28 @@ describe('useObjectives', () => {
       expect(result.current.isLoading).toBe(false)
     })
 
+    expect(mockGet).toHaveBeenCalledWith('/user/quests/quest-1/objectives')
     expect(result.current.data).toHaveLength(2)
     expect(result.current.data?.[0].title).toBe('Find the dragon lair')
+    expect(result.current.data?.[0].is_unlocked).toBe(true)
     expect(result.current.data?.[1].title).toBe('Defeat the dragon')
+    expect(result.current.data?.[1].is_unlocked).toBe(false)
   })
 
-  it('should order objectives by display_order', async () => {
+  it('should include user progress fields', async () => {
+    const objectivesWithProgress: ObjectiveProgress[] = [
+      {
+        ...mockObjectives[0],
+        status: 'submitted',
+        evidence: 'I found the lair at coordinates X,Y',
+        submitted_at: '2024-01-01T10:00:00Z',
+        reviewed_at: null,
+        feedback: null,
+      },
+    ]
+
+    mockGet.mockResolvedValue({ data: objectivesWithProgress })
+
     const { result } = renderHook(() => useObjectives('quest-1'), {
       wrapper: createWrapper(),
     })
@@ -98,13 +101,13 @@ describe('useObjectives', () => {
       expect(result.current.isLoading).toBe(false)
     })
 
-    const queryBuilder = mockFrom.mock.results[0].value
-    expect(queryBuilder.order).toHaveBeenCalledWith('display_order', { ascending: true })
+    expect(result.current.data?.[0].status).toBe('submitted')
+    expect(result.current.data?.[0].evidence).toBe('I found the lair at coordinates X,Y')
+    expect(result.current.data?.[0].submitted_at).toBe('2024-01-01T10:00:00Z')
   })
 
   it('should return empty array when no objectives', async () => {
-    const queryBuilder = createMockQueryBuilder([])
-    mockFrom.mockReturnValue(queryBuilder)
+    mockGet.mockResolvedValue({ data: [] })
 
     const { result } = renderHook(() => useObjectives('quest-1'), {
       wrapper: createWrapper(),
@@ -116,178 +119,30 @@ describe('useObjectives', () => {
 
     expect(result.current.data).toEqual([])
   })
-})
 
-describe('useCreateObjective', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockGetUser.mockResolvedValue({
-      data: { user: { id: 'user-1' } },
-      error: null,
-    })
-  })
+  it('should handle API errors gracefully', async () => {
+    mockGet.mockRejectedValue(new Error('Quest not accepted'))
 
-  it('should create an objective successfully', async () => {
-    const newObjective = {
-      ...mockObjectives[0],
-      id: 'obj-new',
-      title: 'New Objective',
-    }
-
-    const queryBuilder = createMockQueryBuilder([newObjective])
-    mockFrom.mockReturnValue(queryBuilder)
-
-    const { result } = renderHook(() => useCreateObjective(), {
+    const { result } = renderHook(() => useObjectives('quest-1'), {
       wrapper: createWrapper(),
-    })
-
-    const objectiveData: CreateObjectiveData = {
-      quest_id: 'quest-1',
-      title: 'New Objective',
-      description: 'A new objective',
-      points: 50,
-      display_order: 2,
-      depends_on_id: null,
-      evidence_required: false,
-      evidence_type: 'none',
-      resource_url: null,
-    }
-
-    await act(async () => {
-      result.current.mutate(objectiveData)
-    })
-
-    await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true)
-    })
-
-    expect(mockFrom).toHaveBeenCalledWith('objectives')
-  })
-
-  it('should handle creation errors', async () => {
-    const queryBuilder = createMockQueryBuilder([])
-    queryBuilder.single = vi.fn().mockResolvedValue({
-      data: null,
-      error: { message: 'Failed to create' },
-    })
-    mockFrom.mockReturnValue(queryBuilder)
-
-    const { result } = renderHook(() => useCreateObjective(), {
-      wrapper: createWrapper(),
-    })
-
-    await act(async () => {
-      result.current.mutate({
-        quest_id: 'quest-1',
-        title: 'New Objective',
-        points: 50,
-        display_order: 0,
-        evidence_required: false,
-        evidence_type: 'none',
-        resource_url: null,
-      })
     })
 
     await waitFor(() => {
       expect(result.current.isError).toBe(true)
     })
-  })
-})
 
-describe('useUpdateObjective', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockGetUser.mockResolvedValue({
-      data: { user: { id: 'user-1' } },
-      error: null,
-    })
+    expect(result.current.error?.message).toContain('Quest not accepted')
   })
 
-  it('should update an objective successfully', async () => {
-    const updatedObjective = {
-      ...mockObjectives[0],
-      title: 'Updated Title',
-    }
+  it('should not fetch when questId is empty', () => {
+    mockGet.mockResolvedValue({ data: mockObjectives })
 
-    const queryBuilder = createMockQueryBuilder([updatedObjective])
-    mockFrom.mockReturnValue(queryBuilder)
-
-    const { result } = renderHook(() => useUpdateObjective(), {
+    const { result } = renderHook(() => useObjectives(''), {
       wrapper: createWrapper(),
     })
 
-    await act(async () => {
-      result.current.mutate({
-        id: 'obj-1',
-        data: { title: 'Updated Title' },
-      })
-    })
-
-    await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true)
-    })
-
-    expect(mockFrom).toHaveBeenCalledWith('objectives')
-  })
-})
-
-describe('useDeleteObjective', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockGetUser.mockResolvedValue({
-      data: { user: { id: 'user-1' } },
-      error: null,
-    })
-  })
-
-  it('should delete an objective successfully', async () => {
-    const queryBuilder = createMockQueryBuilder([])
-    queryBuilder.eq = vi.fn().mockResolvedValue({ data: null, error: null })
-    mockFrom.mockReturnValue(queryBuilder)
-
-    const { result } = renderHook(() => useDeleteObjective(), {
-      wrapper: createWrapper(),
-    })
-
-    await act(async () => {
-      result.current.mutate('obj-1')
-    })
-
-    await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true)
-    })
-
-    expect(mockFrom).toHaveBeenCalledWith('objectives')
-  })
-})
-
-describe('useReorderObjectives', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockGetUser.mockResolvedValue({
-      data: { user: { id: 'user-1' } },
-      error: null,
-    })
-  })
-
-  it('should reorder objectives', async () => {
-    const queryBuilder = createMockQueryBuilder([])
-    queryBuilder.eq = vi.fn().mockResolvedValue({ data: null, error: null })
-    mockFrom.mockReturnValue(queryBuilder)
-
-    const { result } = renderHook(() => useReorderObjectives(), {
-      wrapper: createWrapper(),
-    })
-
-    await act(async () => {
-      result.current.mutate([
-        { id: 'obj-2', display_order: 0 },
-        { id: 'obj-1', display_order: 1 },
-      ])
-    })
-
-    await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true)
-    })
+    // Query should be disabled
+    expect(result.current.isLoading).toBe(false)
+    expect(mockGet).not.toHaveBeenCalled()
   })
 })

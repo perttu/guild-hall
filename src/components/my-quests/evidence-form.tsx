@@ -16,7 +16,7 @@ import type { Database } from '@/lib/types/database'
 type EvidenceType = Database['public']['Tables']['objectives']['Row']['evidence_type']
 
 interface EvidenceFormProps {
-  userObjectiveId: string
+  objectiveId: string
   evidenceType: EvidenceType
   onSuccess?: () => void
   onCancel?: () => void
@@ -24,7 +24,7 @@ interface EvidenceFormProps {
 }
 
 export function EvidenceForm({
-  userObjectiveId,
+  objectiveId,
   evidenceType,
   onSuccess,
   onCancel,
@@ -57,14 +57,14 @@ export function EvidenceForm({
 
   const handleTextSubmit = textForm.handleSubmit((data) => {
     submitEvidence({
-      userObjectiveId,
+      objectiveId,
       evidenceText: data.evidenceText,
     })
   })
 
   const handleUrlSubmit = urlForm.handleSubmit((data) => {
     submitEvidence({
-      userObjectiveId,
+      objectiveId,
       evidenceUrl: data.evidenceUrl,
     })
   })
