@@ -109,8 +109,8 @@
       "kind": "story",
       "title": "Testing Infrastructure (pytest fixtures)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-009"
       }
