@@ -1423,6 +1423,313 @@
         }
       }
     },
+    "/api/v1/admin/categories": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create a new category (Admin only)",
+        "description": "Create a new quest category (admin only).\n\nAuthorization:\n- Requires authentication (JWT token)\n- User must have 'admin' role (returns 403 if not)\n\nBusiness Rules:\n- Category name must be unique (case-insensitive)\n- Name is required, icon and description are optional\n\nRequest Body:\n- name: Category name (required, 1-100 chars, must be unique)\n- icon: Category icon identifier (optional, max 100 chars)\n- description: Category description (optional)\n\nReturns:\n- Created category with id, timestamps, and all fields\n\nRaises:\n- 403 Forbidden: User is not an admin\n- 400 Bad Request: Category with this name already exists",
+        "operationId": "create_category_api_v1_admin_categories_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Category created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Category with this name already exists"
+          },
+          "403": {
+            "description": "User is not an admin"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/categories/{category_id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Update a category (Admin only)",
+        "description": "Update a category (admin only, partial update).\n\nAuthorization:\n- Requires authentication (JWT token)\n- User must have 'admin' role (returns 403 if not)\n\nBusiness Rules:\n- Category must exist (returns 404 if not)\n- If name is updated, new name must be unique (case-insensitive)\n- All fields are optional (partial update)\n\nPath Parameters:\n- category_id: UUID of the category to update\n\nRequest Body:\n- name: New category name (optional, 1-100 chars, must be unique)\n- icon: New category icon (optional, max 100 chars)\n- description: New category description (optional)\n\nReturns:\n- Updated category with all fields\n\nRaises:\n- 403 Forbidden: User is not an admin\n- 404 Not Found: Category does not exist\n- 400 Bad Request: New name already exists for another category",
+        "operationId": "update_category_api_v1_admin_categories__category_id__put",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Category updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Category name already exists"
+          },
+          "403": {
+            "description": "User is not an admin"
+          },
+          "404": {
+            "description": "Category not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete a category (Admin only)",
+        "description": "Delete a category if it has no associated quests (admin only).\n\nAuthorization:\n- Requires authentication (JWT token)\n- User must have 'admin' role (returns 403 if not)\n\nBusiness Rules:\n- Category must exist (returns 404 if not)\n- Cannot delete category with associated quests (returns 400)\n- Quest protection prevents accidental data loss\n\nPath Parameters:\n- category_id: UUID of the category to delete\n\nReturns:\n- 204 No Content on successful deletion\n\nRaises:\n- 403 Forbidden: User is not an admin\n- 404 Not Found: Category does not exist\n- 400 Bad Request: Category has associated quests (deletion blocked)",
+        "operationId": "delete_category_api_v1_admin_categories__category_id__delete",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Category deleted successfully"
+          },
+          "400": {
+            "description": "Category has associated quests (cannot delete)"
+          },
+          "403": {
+            "description": "User is not an admin"
+          },
+          "404": {
+            "description": "Category not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/chapters": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create a new chapter (Admin only)",
+        "description": "Create a new chapter (admin only).\n\nNote: Chapters are part of the multi-tenancy system (Future feature).\nThis endpoint creates the chapter but it is not yet integrated with\nquests, users, or other entities.\n\nAuthorization:\n- Requires authentication (JWT token)\n- User must have 'admin' role (returns 403 if not)\n\nBusiness Rules:\n- Chapter name must be unique (case-insensitive)\n- Name is required, icon and description are optional\n\nRequest Body:\n- name: Chapter name (required, 1-100 chars, must be unique)\n- icon: Chapter icon identifier (optional, max 100 chars)\n- description: Chapter description (optional)\n\nReturns:\n- Created chapter with id, timestamps, and all fields\n\nRaises:\n- 403 Forbidden: User is not an admin\n- 400 Bad Request: Chapter with this name already exists",
+        "operationId": "create_chapter_api_v1_admin_chapters_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Chapter created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Chapter with this name already exists"
+          },
+          "403": {
+            "description": "User is not an admin"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/chapters/{chapter_id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Update a chapter (Admin only)",
+        "description": "Update a chapter (admin only, partial update).\n\nAuthorization:\n- Requires authentication (JWT token)\n- User must have 'admin' role (returns 403 if not)\n\nBusiness Rules:\n- Chapter must exist (returns 404 if not)\n- If name is updated, new name must be unique (case-insensitive)\n- All fields are optional (partial update)\n\nPath Parameters:\n- chapter_id: UUID of the chapter to update\n\nRequest Body:\n- name: New chapter name (optional, 1-100 chars, must be unique)\n- icon: New chapter icon (optional, max 100 chars)\n- description: New chapter description (optional)\n\nReturns:\n- Updated chapter with all fields\n\nRaises:\n- 403 Forbidden: User is not an admin\n- 404 Not Found: Chapter does not exist\n- 400 Bad Request: New name already exists for another chapter",
+        "operationId": "update_chapter_api_v1_admin_chapters__chapter_id__put",
+        "parameters": [
+          {
+            "name": "chapter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Chapter Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chapter updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Chapter name already exists"
+          },
+          "403": {
+            "description": "User is not an admin"
+          },
+          "404": {
+            "description": "Chapter not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete a chapter (Admin only)",
+        "description": "Delete a chapter (admin only).\n\nNote: Currently chapters have no relationships to other entities.\nWhen multi-tenancy is implemented, this will need protection logic\nsimilar to categories (prevent deletion if associated data exists).\n\nAuthorization:\n- Requires authentication (JWT token)\n- User must have 'admin' role (returns 403 if not)\n\nBusiness Rules:\n- Chapter must exist (returns 404 if not)\n\nPath Parameters:\n- chapter_id: UUID of the chapter to delete\n\nReturns:\n- 204 No Content on successful deletion\n\nRaises:\n- 403 Forbidden: User is not an admin\n- 404 Not Found: Chapter does not exist",
+        "operationId": "delete_chapter_api_v1_admin_chapters__chapter_id__delete",
+        "parameters": [
+          {
+            "name": "chapter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Chapter Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Chapter deleted successfully"
+          },
+          "403": {
+            "description": "User is not an admin"
+          },
+          "404": {
+            "description": "Chapter not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/leaderboard": {
       "get": {
         "tags": [
@@ -1765,6 +2072,108 @@
         "title": "AuthToken",
         "description": "Authentication token response schema."
       },
+      "CategoryCreateRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Category name"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon",
+            "description": "Category icon"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Category description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CategoryCreateRequest",
+        "description": "Category creation request schema."
+      },
+      "CategoryDetailResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Category UUID"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Category name"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon",
+            "description": "Category icon"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Category description"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last update timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CategoryDetailResponse",
+        "description": "Category response schema with full details."
+      },
       "CategoryResponse": {
         "properties": {
           "id": {
@@ -1798,6 +2207,200 @@
         ],
         "title": "CategoryResponse",
         "description": "Category response schema for quest listings."
+      },
+      "CategoryUpdateRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Category name"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon",
+            "description": "Category icon"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Category description"
+          }
+        },
+        "type": "object",
+        "title": "CategoryUpdateRequest",
+        "description": "Category update request schema (all fields optional for partial update)."
+      },
+      "ChapterCreateRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Chapter name"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon",
+            "description": "Chapter icon"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Chapter description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ChapterCreateRequest",
+        "description": "Chapter creation request schema."
+      },
+      "ChapterDetailResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Chapter UUID"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Chapter name"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon",
+            "description": "Chapter icon"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Chapter description"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last update timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ChapterDetailResponse",
+        "description": "Chapter response schema with full details."
+      },
+      "ChapterUpdateRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Chapter name"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon",
+            "description": "Chapter icon"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Chapter description"
+          }
+        },
+        "type": "object",
+        "title": "ChapterUpdateRequest",
+        "description": "Chapter update request schema (all fields optional for partial update)."
       },
       "EmailPreferencesResponse": {
         "properties": {

@@ -2,6 +2,7 @@
 
 from app.db.models.achievement import Achievement
 from app.db.models.category import Category
+from app.db.models.chapter import Chapter
 from app.db.models.email_preferences import EmailPreferences
 from app.db.models.notification import Notification
 from app.db.models.objective import Objective
@@ -20,6 +21,7 @@ __all__ = [
     "Quest",
     "UserQuest",
     "Category",
+    "Chapter",
     "Objective",
     "UserObjective",
     "Achievement",
