@@ -171,17 +171,11 @@
       "kind": "story",
       "title": "Quest Acceptance Endpoint",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-014"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770796962-27734"
-      ],
-      "needsReview": true,
-      "reviewSkippedReason": "codex: Auth error:              status_code=status.HTTP_401_UNAUTHORIZED,",
-      "reviewSkippedAt": "2026-02-11T08:09:21Z"
+      }
     },
     {
       "id": "US-015",
