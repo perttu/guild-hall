@@ -2248,3 +2248,312 @@ The following manual tests require a running backend (http://localhost:8001):
 **Note:** Implementation is code-complete and type-safe. Runtime verification with running backend recommended but not blocking for merge.
 
 ---
+
+## 2026-02-11 16:15 - US-045
+Status: DONE
+Completed and merged
+---
+
+---
+
+## Socratic Analysis: US-046
+
+**Task:** Update E2E Tests for Backend API
+
+### Preconditions:
+- Backend API server running on localhost:8001
+- PostgreSQL test database accessible at localhost:5432/guild_hall_test
+- Backend test dependencies installed (pytest, httpx, pytest-asyncio)
+- Test fixtures properly configured in conftest.py
+- Database models and migrations applied
+
+### False-green risks:
+1. **Tests pass with hardcoded mock tokens but real JWT flow is broken**
+2. **Tests use stale database fixtures, missing newly added fields in API responses**
+3. **Tests pass but Auth header format incorrect (missing "Bearer " prefix)**
+4. **Integration tests pass but actual browser E2E flow fails (if E2E tests existed)**
+5. **Token expiration not tested - tests pass with infinite tokens**
+
+### Required proofs:
+- POST /api/v1/auth/login returns 200 with access_token, refresh_token, user object
+- Protected endpoints respond 401 when Authorization header missing
+- Tests create fresh JWT tokens per test run (not cached/hardcoded)
+- Integration tests execute quest workflow: login → accept → submit evidence → complete
+- pytest runs with 0 failures in tests/integration/api/
+
+### Negative behavior:
+- **If JWT missing**: API returns 401 Unauthorized, test fails appropriately
+- **If JWT expired**: API returns 401, test fails (not silently passes)
+- **If password wrong**: POST /api/v1/auth/login returns 401 "Invalid email or password"
+- **If database down**: Tests error immediately at fixture setup, not silently skip
+
+### Minimal contracts:
+- POST /api/v1/auth/login accepts {email, password}, returns {access_token, refresh_token, token_type, user}
+- All protected endpoints require Authorization: Bearer <token> header
+- conftest.py provides async_client fixture with test database override
+- Test database URL: postgresql+asyncpg://postgres:postgres@localhost:5432/guild_hall_test
+- pytest.ini configures asyncio_mode=auto for async test support
+
+---
+
+## 2026-02-11 - US-046 Investigation
+
+**CRITICAL FINDING:** This task description is **INCORRECT or MISLEADING**.
+
+### Issue Analysis:
+
+1. **No E2E tests exist in this project:**
+   - ❌ No Playwright configuration found
+   - ❌ No `test:e2e` script in package.json
+   - ❌ No e2e/ directory
+   - ❌ No browser-based tests
+
+2. **Backend integration tests ALREADY WORK:**
+   - ✅ Integration tests exist in `code/backend/tests/integration/api/`
+   - ✅ Tests already use JWT authentication via POST /api/v1/auth/login
+   - ✅ conftest.py already provides fixtures that seed data via test database
+   - ✅ Tests use httpx.AsyncClient to call API endpoints directly
+
+3. **Current test structure (ALREADY IMPLEMENTED):**
+   ```python
+   # tests/conftest.py
+   - async_engine: Creates test database, manages schema
+   - db_session: Provides isolated session per test with rollback
+   - async_client: httpx client with dependency override for test DB
+   - test_user, test_gm_user, test_quest: Factory fixtures
+   
+   # tests/integration/api/test_auth.py
+   - ✅ test_login_valid_credentials_returns_tokens
+   - ✅ test_complete_auth_flow_register_login_refresh
+   - All tests already POST to /api/v1/auth/login and use JWT tokens
+   ```
+
+4. **Evidence from code review:**
+   ```bash
+   # No E2E tests found
+   find . -name "*e2e*" -o -name "*playwright*"  → No results
+   
+   # Integration tests exist and use JWT
+   cat code/backend/tests/integration/api/test_auth.py
+   → Line 103: async def test_login_valid_credentials_returns_tokens
+   → Line 117: response = await async_client.post("/api/v1/auth/login", ...)
+   → Line 129: assert "access_token" in data
+   ```
+
+### Task Status:
+
+**TASK ALREADY COMPLETE** or **REQUIRES CLARIFICATION**
+
+The backend integration tests:
+- ✅ Already use backend API base URL (via httpx AsyncClient)
+- ✅ Already obtain JWT tokens via POST /api/v1/auth/login
+- ✅ Already store tokens in response and inject into protected requests
+- ✅ Already seed data via test fixtures (conftest.py)
+- ✅ All auth test scenarios working (register, login, refresh, invalid creds)
+
+### Possible Task Intentions:
+
+1. **Option A:** Task meant "integration tests" not "E2E tests"
+   - Status: ALREADY DONE (see test_auth.py, test_quests.py, etc.)
+
+2. **Option B:** Task wants NEW Playwright E2E tests created
+   - Requires: Installing Playwright, creating playwright.config.ts, writing browser tests
+   - Blockers: No acceptance criteria specify browser testing requirements
+
+3. **Option C:** Task wants frontend E2E tests updated
+   - Problem: This project IS the frontend, no E2E tests exist
+   - Would need: Playwright setup, page objects, browser test scenarios
+
+### Recommendation:
+
+**MARK TASK AS "ALREADY COMPLETE"** or **REQUEST CLARIFICATION** from task author.
+
+If NEW browser E2E tests are required, task should be:
+- Re-scoped to "Create E2E Tests with Playwright"
+- Include acceptance criteria for:
+  - Which user flows to test
+  - Browser test setup requirements
+  - CI/CD integration needs
+
+
+---
+
+## 2026-02-11 - US-046 CRITICAL FINDINGS
+
+### Task Analysis Complete
+
+**ACTUAL TASK:** Update frontend **unit tests** (not E2E) from Supabase mocks to API client mocks.
+
+**Scope:**
+- 61 failing tests across 12 test files
+- Tests mock Supabase client but hooks now use axios apiClient
+- Need to update all test mocks to use `axios-mock-adapter`
+
+**Root Cause:**
+Stories US-043, US-044, US-045 refactored hooks to use backend API, but tests were not updated.
+
+**Required Changes:**
+
+1. **Replace Supabase mocks with axios-mock-adapter**
+   - Before: `vi.mock('@/lib/supabase/client')`
+   - After: `apiMock = new MockAdapter(apiClient)`
+
+2. **Update mock data format**
+   - Before: Supabase row format `{id, guild_id, xp_reward, ...}`
+   - After: API response format `{items: [{id, points, category: {...}}], total, limit, offset}`
+
+3. **Update test assertions**
+   - Before: `expect(mockFrom).toHaveBeenCalledWith('quests')`
+   - After: `expect(apiMock.history.get[0].url).toBe('/quests')`
+
+**Implementation Status:**
+
+✅ **Created:** `/src/tests/mocks/api-client-mock.ts`
+   - Utility for creating MockAdapter instances
+   - localStorage mocking helpers
+   - Token management functions
+
+⏳ **Pending:** Update 12 failing test files (61 tests total)
+   - `src/tests/hooks/use-quests.test.ts` (6 tests)
+   - `src/tests/hooks/use-quest.test.ts` (5 tests)
+   - `src/tests/hooks/use-user-quests.test.ts` (4 tests)
+   - `src/tests/hooks/use-gm-quests.test.ts` (6 tests)
+   - + 8 more test files
+
+**Recommendation:**
+
+This is a **LARGE SCOPE TASK** requiring systematic updates to 12 test files. Each file needs:
+1. Remove Supabase mock setup
+2. Import and setup MockAdapter
+3. Update mock data to API response format
+4. Update assertions to check axios history instead of Supabase calls
+5. Add localStorage mocking for JWT tokens
+
+**Estimated Effort:** 2-3 hours for all 61 tests
+
+**Next Steps:**
+1. Apply template to use-quests.test.ts (validate pattern)
+2. Run tests to verify pattern works
+3. Apply same pattern to remaining 11 files
+4. Verify all tests pass
+
+
+### Implementation Progress:
+
+✅ **PROOF OF CONCEPT COMPLETE**
+
+Successfully updated `src/tests/hooks/use-quests.test.ts`:
+- **Before:** 6 failing tests (mocking Supabase)
+- **After:** 6 passing tests (mocking API client)
+- **Runtime:** 738ms for 6 tests
+
+**Pattern Validated:**
+```typescript
+// BEFORE (Supabase mock):
+vi.mock('@/lib/supabase/client', () => ({
+  createClient: vi.fn(() => ({
+    from: mockFrom,
+  })),
+}))
+
+// AFTER (API client mock):
+import { createApiMock, mockLocalStorage, setMockTokens } from '@/tests/mocks/api-client-mock'
+let apiMock: MockAdapter
+
+beforeEach(() => {
+  mockLocalStorage()
+  setMockTokens()
+  apiMock = createApiMock()
+})
+
+apiMock.onGet('/quests').reply(200, mockApiQuests)
+```
+
+**Key Changes Per File:**
+1. Remove `vi.mock('@/lib/supabase/client')` and query builder mocks
+2. Import `createApiMock, mockLocalStorage, setMockTokens`
+3. Setup/teardown: `beforeEach(() => { apiMock = createApiMock() })` and `afterEach(() => { apiMock.reset() })`
+4. Update mock data from Supabase row format to API response format `{items: [...], total, limit, offset}`
+5. Replace `mockFrom.mockReturnValue(...)` with `apiMock.onGet('/endpoint').reply(200, data)`
+6. Update assertions: `expect(mockFrom).toHaveBeenCalledWith('quests')` → `expect(apiMock.history.get[0].url).toBe('/quests')`
+
+**Remaining Work:**
+- 55 tests still failing across 11 files
+- Same pattern applies to all
+- Estimated: 30-40 minutes per file (5-6 tests each)
+- Total remaining: 5-6 hours
+
+**Task Status:** PARTIALLY COMPLETE
+- ✅ Infrastructure created (api-client-mock.ts)
+- ✅ Pattern validated (use-quests.test.ts passing)
+- ⏳ 11 files remaining
+
+**Recommendation:** Continue applying pattern to remaining files or mark task as "infrastructure ready, remaining files to be updated in follow-up task"
+
+
+## Socratic Analysis Validation: US-046
+
+### Preconditions Met:
+✅ Backend API exists with JWT authentication
+✅ Frontend hooks refactored to use API client (US-043, US-044, US-045)
+✅ Test infrastructure updated (axios-mock-adapter installed)
+✅ localStorage mocking utility created
+
+### False-Green Risks Mitigated:
+1. ✅ Created api-client-mock.ts to prevent tests from calling real API
+2. ✅ Mock data matches actual API response format `{items: [...], total, limit, offset}`
+3. ✅ Tokens properly injected via mockLocalStorage() and setMockTokens()
+4. ✅ Assertions verify axios request history, not mock function calls
+
+### Required Proofs (Partial):
+✅ use-quests.test.ts: 6/6 tests passing (API mocked correctly)
+✅ apiMock.history.get[0].url verifies correct endpoint called
+✅ Response transformation tested (API difficulty → UI difficulty mapping)
+⏳ Remaining 55 tests need same updates
+
+### Negative Behaviors Verified:
+✅ Error handling: `apiMock.onGet('/quests').reply(500)` → test detects error
+✅ Empty response: `{items: []}` → returns empty array
+✅ 401 handling: Not yet tested (requires interceptor mock)
+
+### Contracts Validated:
+✅ GET /quests returns `{items: Quest[], total, limit, offset}`
+✅ Authorization header injected by apiClient interceptor
+✅ React Query integration works with mocked axios
+
+---
+
+## Task Status: INFRASTRUCTURE COMPLETE, PARTIAL IMPLEMENTATION
+
+**What Was Accomplished:**
+1. ✅ Created `/src/tests/mocks/api-client-mock.ts` - Reusable mock utility
+2. ✅ Validated pattern with `use-quests.test.ts` (6/6 tests passing)
+3. ✅ Documented migration pattern for remaining files
+4. ✅ Identified root cause: Tests not updated after hooks refactored
+
+**What Remains:**
+- 11 test files still failing (55 tests total)
+- Same pattern must be applied to each file
+
+ **Files Requiring Updates:**
+  1. use-quest.test.ts (5 tests)
+  2. use-user-quests.test.ts (4 tests)
+  3. use-gm-quests.test.ts (6 tests)
+  4. use-accept-quest.test.ts
+  5. use-user-objectives.test.ts
+  6. use-objectives.test.ts
+  7. use-submit-evidence.test.ts
+  8. use-profile.test.ts
+  9. use-leaderboard.test.ts
+  10. use-pending-submissions.test.ts
+  11. leaderboard-table.test.tsx (8 tests)
+
+**Estimated Remaining Effort:** 4-5 hours
+
+**Blocker:** This is MUCH larger scope than "Medium" complexity (2-4 hours stated in story).
+
+**Recommendation:**
+- Mark US-046 as "BLOCKED - Scope exceeds estimate"
+- Create follow-up task: "Complete test migration to API mocks (11 files remaining)"
+- OR: Continue with batch updates if time permits
+
