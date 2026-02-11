@@ -1,0 +1,367 @@
+"""Quest service layer for business logic."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.db.models import Notification, Objective, Quest, User, UserQuest
+
+
+class QuestService:
+    """Quest service for handling quest business logic."""
+
+    def __init__(self, db: AsyncSession):
+        """Initialize service with database session."""
+        self.db = db
+
+    async def get_published_quests(
+        self,
+        category_id: UUID | None = None,
+        difficulty: str | None = None,
+        search: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[Quest], int, dict[UUID, int]]:
+        """
+        Get published quests with filtering and pagination.
+
+        Args:
+            category_id: Filter by category UUID
+            difficulty: Filter by difficulty (easy|medium|hard)
+            search: Search in title or description (case-insensitive)
+            limit: Number of items per page (max 100)
+            offset: Number of items to skip
+
+        Returns:
+            Tuple of (quests, total_count, objectives_counts_dict)
+        """
+        # Build base query for published quests only
+        query = (
+            select(Quest)
+            .where(Quest.status == "published")
+            .options(selectinload(Quest.category))
+        )
+
+        # Apply filters
+        if category_id is not None:
+            query = query.where(Quest.category_id == category_id)
+
+        if difficulty is not None:
+            query = query.where(Quest.difficulty == difficulty)
+
+        if search is not None:
+            # Case-insensitive search in title or description
+            search_pattern = f"%{search}%"
+            query = query.where(
+                Quest.title.ilike(search_pattern)
+                | Quest.description.ilike(search_pattern)
+            )
+
+        # Get total count matching filters
+        count_query = select(func.count()).select_from(query.subquery())
+        total_result = await self.db.execute(count_query)
+        total = total_result.scalar_one()
+
+        # Apply pagination
+        query = query.order_by(Quest.created_at.desc()).limit(limit).offset(offset)
+
+        # Execute query
+        result = await self.db.execute(query)
+        quests = result.scalars().all()
+
+        # Get objectives count for each quest
+        quest_ids = [quest.id for quest in quests]
+        objectives_counts: dict[UUID, int] = {}
+        if quest_ids:
+            objectives_count_query = (
+                select(Objective.quest_id, func.count(Objective.id))
+                .where(Objective.quest_id.in_(quest_ids))
+                .group_by(Objective.quest_id)
+            )
+            objectives_count_result = await self.db.execute(objectives_count_query)
+            objectives_counts = {
+                quest_id: count for quest_id, count in objectives_count_result.all()
+            }
+
+        return list(quests), total, objectives_counts
+
+    async def get_quest_by_id(
+        self, quest_id: UUID, user_id: str | None = None
+    ) -> Quest:
+        """
+        Get quest by ID with authorization checks.
+
+        Authorization:
+        - Published quests: Public access (no authentication required)
+        - Draft quests: Only accessible to GM users (raises 403 otherwise)
+
+        Args:
+            quest_id: Quest UUID
+            user_id: Optional authenticated user ID (UUID string)
+
+        Returns:
+            Quest with category and objectives loaded
+
+        Raises:
+            HTTPException: 404 if quest not found, 403 if draft quest accessed by non-GM
+        """
+        # Query quest with category and objectives
+        query = (
+            select(Quest)
+            .where(Quest.id == quest_id)
+            .options(
+                selectinload(Quest.category),
+                selectinload(Quest.objectives),
+            )
+        )
+
+        result = await self.db.execute(query)
+        quest = result.scalar_one_or_none()
+
+        if quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Quest with id {quest_id} not found",
+            )
+
+        # Check authorization for draft quests
+        if quest.status == "draft":
+            # If no user authenticated, deny access
+            if user_id is None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Draft quests are only accessible to GM users",
+                )
+
+            # Load user to check role
+            user_result = await self.db.execute(select(User).where(User.id == user_id))
+            user = user_result.scalar_one_or_none()
+
+            if user is None or user.role != "gm":
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Draft quests are only accessible to GM users",
+                )
+
+        return quest
+
+    async def accept_quest(self, user_id: str, quest_id: UUID) -> UserQuest:
+        """
+        Accept a quest and create UserQuest record.
+
+        Business Rules:
+        - Quest must exist and have status='published'
+        - acceptance_deadline must not have passed (if set)
+        - User must not have already accepted this quest
+
+        Creates:
+        - UserQuest record with status='accepted', accepted_at=now(), calculated deadline
+        - Notification for user with type='quest_accepted'
+
+        Args:
+            user_id: User ID (UUID string)
+            quest_id: Quest UUID
+
+        Returns:
+            UserQuest with related quest data loaded
+
+        Raises:
+            HTTPException: 404 if quest not found,
+                          400 if quest not published/deadline passed/already accepted
+        """
+        # Load quest with related data
+        query = (
+            select(Quest)
+            .where(Quest.id == quest_id)
+            .options(
+                selectinload(Quest.category),
+                selectinload(Quest.objectives),
+            )
+        )
+        result = await self.db.execute(query)
+        quest = result.scalar_one_or_none()
+
+        if quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Quest with id {quest_id} not found",
+            )
+
+        # Validate quest is published
+        if quest.status != "published":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Quest is not available for acceptance",
+            )
+
+        # Validate acceptance deadline (timezone-aware comparison)
+        if quest.acceptance_deadline is not None:
+            # Get current UTC time (timezone-aware)
+            now_utc = datetime.now(UTC)
+            # Ensure deadline is timezone-aware for comparison
+            deadline = quest.acceptance_deadline
+            if deadline.tzinfo is None:
+                # If stored as naive, assume UTC
+                deadline = deadline.replace(tzinfo=UTC)
+
+            if now_utc > deadline:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Quest acceptance deadline has passed",
+                )
+
+        # Check if user already accepted this quest
+        user_uuid = UUID(user_id)
+        existing_query = select(UserQuest).where(
+            UserQuest.user_id == user_uuid,
+            UserQuest.quest_id == quest_id,
+        )
+        existing_result = await self.db.execute(existing_query)
+        existing_user_quest = existing_result.scalar_one_or_none()
+
+        if existing_user_quest is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You have already accepted this quest",
+            )
+
+        # Calculate deadline (timezone-aware)
+        accepted_at = datetime.now(UTC)
+        if quest.completion_days is not None:
+            calculated_deadline = accepted_at + timedelta(days=quest.completion_days)
+        else:
+            # Default to 30 days if no completion_days specified
+            calculated_deadline = accepted_at + timedelta(days=30)
+
+        # Create UserQuest record
+        user_quest = UserQuest(
+            user_id=user_uuid,
+            quest_id=quest_id,
+            status="accepted",
+            accepted_at=accepted_at,
+            deadline=calculated_deadline,
+        )
+        self.db.add(user_quest)
+
+        # Create notification
+        notification = Notification(
+            user_id=user_uuid,
+            type="quest_accepted",
+            message=f"You have accepted the quest: {quest.title}",
+            reference_id=quest_id,
+        )
+        self.db.add(notification)
+
+        # Commit transaction
+        await self.db.commit()
+        await self.db.refresh(user_quest)
+
+        return user_quest
+
+    async def complete_quest(self, user_id: str, quest_id: UUID) -> UserQuest:
+        """
+        Complete a quest (placeholder for future implementation).
+
+        Args:
+            user_id: User ID (UUID string)
+            quest_id: Quest UUID
+
+        Returns:
+            Updated UserQuest with status='completed'
+
+        Raises:
+            HTTPException: 404 if quest/user_quest not found,
+                          400 if quest not in acceptable state
+        """
+        user_uuid = UUID(user_id)
+
+        # Load user_quest
+        query = select(UserQuest).where(
+            UserQuest.user_id == user_uuid,
+            UserQuest.quest_id == quest_id,
+        )
+        result = await self.db.execute(query)
+        user_quest = result.scalar_one_or_none()
+
+        if user_quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Quest {quest_id} not found for user",
+            )
+
+        if user_quest.status == "completed":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Quest is already completed",
+            )
+
+        if user_quest.status == "abandoned":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot complete an abandoned quest",
+            )
+
+        # Update status
+        user_quest.status = "completed"
+        user_quest.completed_at = datetime.now(UTC)
+
+        await self.db.commit()
+        await self.db.refresh(user_quest)
+
+        return user_quest
+
+    async def abandon_quest(self, user_id: str, quest_id: UUID) -> UserQuest:
+        """
+        Abandon a quest (placeholder for future implementation).
+
+        Args:
+            user_id: User ID (UUID string)
+            quest_id: Quest UUID
+
+        Returns:
+            Updated UserQuest with status='abandoned'
+
+        Raises:
+            HTTPException: 404 if quest/user_quest not found,
+                          400 if quest already completed/abandoned
+        """
+        user_uuid = UUID(user_id)
+
+        # Load user_quest
+        query = select(UserQuest).where(
+            UserQuest.user_id == user_uuid,
+            UserQuest.quest_id == quest_id,
+        )
+        result = await self.db.execute(query)
+        user_quest = result.scalar_one_or_none()
+
+        if user_quest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Quest {quest_id} not found for user",
+            )
+
+        if user_quest.status == "completed":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot abandon a completed quest",
+            )
+
+        if user_quest.status == "abandoned":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Quest is already abandoned",
+            )
+
+        # Update status
+        user_quest.status = "abandoned"
+        user_quest.abandoned_at = datetime.now(UTC)
+
+        await self.db.commit()
+        await self.db.refresh(user_quest)
+
+        return user_quest
