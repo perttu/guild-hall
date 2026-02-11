@@ -485,3 +485,32 @@ class EvidenceReviewResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class ExtendQuestRequest(BaseModel):
+    """Request schema for extending quest deadline."""
+
+    additional_days: int = Field(
+        ..., description="Number of additional days to add to deadline", gt=0
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class ExtendQuestResponse(BaseModel):
+    """Response schema for quest deadline extension."""
+
+    user_id: UUID = Field(..., description="User UUID")
+    quest_id: UUID = Field(..., description="Quest UUID")
+    status: str = Field(..., description="UserQuest status")
+    accepted_at: datetime = Field(..., description="Timestamp when quest was accepted")
+    deadline: datetime = Field(..., description="Updated completion deadline")
+    quest: QuestDetailResponse = Field(..., description="Full quest details")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True

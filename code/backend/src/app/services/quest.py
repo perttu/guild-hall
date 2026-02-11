@@ -1344,3 +1344,105 @@ class QuestService:
         await self.db.refresh(user_objective)
 
         return user_objective
+
+    async def extend_quest_deadline(
+        self, gm_user_id: str, user_quest_id: UUID, additional_days: int
+    ) -> tuple[UserQuest, Quest]:
+        """
+        Extend deadline for a user's quest (GM only).
+
+        Business Rules:
+        - User must have role='gm' (403 if not)
+        - UserQuest must exist (404 if not)
+        - UserQuest must have status='accepted' (400 if not)
+        - additional_days must be positive (validated by Pydantic schema)
+        - Updates deadline by adding additional_days to current deadline
+        - Creates notification for user with type='extension_granted'
+
+        Args:
+            gm_user_id: GM user ID (UUID string)
+            user_quest_id: UserQuest ID
+            additional_days: Number of days to add to deadline
+
+        Returns:
+            Tuple of (Updated UserQuest with new deadline, Quest with
+            relationships)
+
+        Raises:
+            HTTPException: 403 if user is not GM,
+                          404 if UserQuest not found,
+                          400 if quest not in accepted state
+        """
+        gm_uuid = UUID(gm_user_id)
+
+        # Verify user is GM
+        user_query = select(User).where(User.id == gm_uuid)
+        user_result = await self.db.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if user is None or user.role != "gm":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only GM users can extend quest deadlines",
+            )
+
+        # Load UserQuest with Quest joined
+        user_quest_query = (
+            select(UserQuest, Quest)
+            .join(Quest, UserQuest.quest_id == Quest.id)
+            .where(UserQuest.id == user_quest_id)
+            .options(
+                selectinload(Quest.category),
+                selectinload(Quest.objectives),
+            )
+        )
+        result = await self.db.execute(user_quest_query)
+        row = result.one_or_none()
+
+        if row is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"UserQuest not found with id {user_quest_id}",
+            )
+
+        user_quest, quest = row
+
+        # Validate status is 'accepted'
+        if user_quest.status != "accepted":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Quest is not in accepted state "
+                    f"(current status: {user_quest.status})"
+                ),
+            )
+
+        # Calculate new deadline
+        if user_quest.deadline is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Quest has no deadline to extend",
+            )
+
+        new_deadline = user_quest.deadline + timedelta(days=additional_days)
+        user_quest.deadline = new_deadline
+
+        # Create notification for user
+        deadline_str = new_deadline.strftime("%Y-%m-%d %H:%M:%S %Z")
+        notification = Notification(
+            user_id=user_quest.user_id,
+            type="extension_granted",
+            message=(
+                f"Your deadline for '{quest.title}' has been extended by "
+                f"{additional_days} day(s). New deadline: {deadline_str}"
+            ),
+            reference_id=user_quest.quest_id,
+        )
+        self.db.add(notification)
+
+        # Commit transaction
+        await self.db.commit()
+        await self.db.refresh(user_quest)
+        await self.db.refresh(quest)
+
+        return user_quest, quest

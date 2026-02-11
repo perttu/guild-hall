@@ -10,6 +10,8 @@ from app.schemas.quest import (
     EvidenceQueueItemResponse,
     EvidenceQueueResponse,
     EvidenceReviewResponse,
+    ExtendQuestRequest,
+    ExtendQuestResponse,
     QuestCreateRequest,
     QuestCreateResponse,
     QuestDetailResponse,
@@ -524,3 +526,95 @@ async def reject_evidence(
         user_objective=UserObjectiveResponse.model_validate(user_objective),
         unlocked_objectives=[],  # Rejection doesn't unlock objectives
     )
+
+
+@router.post(
+    "/quests/{user_quest_id}/extend",
+    response_model=ExtendQuestResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Extend quest deadline (GM only)",
+    responses={
+        200: {"description": "Quest deadline extended successfully"},
+        400: {
+            "description": (
+                "Quest not in accepted state or no deadline to extend or "
+                "additional_days not positive"
+            )
+        },
+        403: {"description": "User is not a GM"},
+        404: {"description": "UserQuest not found"},
+    },
+)
+async def extend_quest_deadline(
+    user_quest_id: UUID,
+    extend_data: ExtendQuestRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user_id: str = Depends(require_gm),
+) -> ExtendQuestResponse:
+    """
+    Extend deadline for a user's quest (GM users only).
+
+    Authorization:
+    - Requires authentication (JWT token)
+    - User must have role='gm' (returns 403 if not)
+
+    Business Rules:
+    - UserQuest must exist with given user_quest_id
+    - UserQuest must have status='accepted' (returns 400 if not)
+    - Quest must have a deadline (returns 400 if deadline is None)
+    - additional_days must be positive (validated by Pydantic schema,
+      returns 422 if <= 0)
+    - Updates deadline by adding additional_days to current deadline
+    - Creates notification for user with type='extension_granted'
+
+    Path Parameters:
+    - user_quest_id: UserQuest UUID to extend
+
+    Request Body:
+    - additional_days: Number of days to add to deadline (required, must be > 0)
+
+    Returns:
+    - Updated UserQuest with new deadline and full quest details
+
+    Raises:
+    - 403 Forbidden: User is not a GM
+    - 404 Not Found: UserQuest not found for given user_quest_id
+    - 400 Bad Request: Quest not in accepted state, or no deadline to extend
+    - 422 Unprocessable Entity: additional_days is not positive (validation error)
+    """
+    service = QuestService(db)
+
+    # Extend quest deadline
+    user_quest, quest = await service.extend_quest_deadline(
+        gm_user_id=current_user_id,
+        user_quest_id=user_quest_id,
+        additional_days=extend_data.additional_days,
+    )
+
+    # Sort objectives by order for response
+    sorted_objectives = sorted(quest.objectives, key=lambda obj: obj.order)
+
+    # Build response
+    quest_dict = {
+        "id": quest.id,
+        "title": quest.title,
+        "description": quest.description,
+        "points": quest.points,
+        "difficulty": quest.difficulty,
+        "status": quest.status,
+        "category": quest.category,
+        "acceptance_deadline": quest.acceptance_deadline,
+        "completion_days": quest.completion_days,
+        "objectives": sorted_objectives,
+    }
+
+    response_dict = {
+        "user_id": user_quest.user_id,
+        "quest_id": user_quest.quest_id,
+        "status": user_quest.status,
+        "accepted_at": user_quest.accepted_at,
+        "deadline": user_quest.deadline,
+        "quest": quest_dict,
+    }
+
+    return ExtendQuestResponse.model_validate(response_dict)

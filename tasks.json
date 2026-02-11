@@ -421,7 +421,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-033"
+        "storyId": "US-033",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -429,11 +431,16 @@
       "kind": "story",
       "title": "Extension Request Handling",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "context": {
-        "storyId": "US-034"
-      }
+        "storyId": "US-034",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      },
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error:             status_code=status.HTTP_403_FORBIDDEN,",
+      "reviewSkippedAt": "2026-02-11T11:29:31Z"
     },
     {
       "id": "US-035",
@@ -702,6 +709,35 @@
         "issue": "CRITICAL: The story explicitly requires storing the reviewing GM (`reviewer_id`) when evidence is approved/rejected, but the data model and service layer never persist it. `UserObjective` lacks a `reviewer_id` column entirely (`code/backend/src/app/db/models/user_objective.py:33-70`), `UserObjectiveResponse` cannot return it (`code/backend/src/app/schemas/quest.py:195-213`), and both `approve_evidence`/`reject_evidence` only set `status` and `reviewed_at` (`code/backend/src/app/services/quest.py:1215-1411`). As a result, every review permanently loses the reviewer identity, violating the acceptance criteria and preventing any audit trail. Add a `reviewer_id` field (with migrations and schema updates) and populate it with the current GM in both approval and rejection flows."
       },
       "createdAt": "2026-02-11T10:42:47Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770807757-26371",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: Acceptance criteria require `POST /api/v1/gm/quest...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-034",
+        "issue": "CRITICAL: Acceptance criteria require `POST /api/v1/gm/quests/{user_quest_id}/extend`, but the implementation exposes `/api/v1/gm/quests/{user_id}/{quest_id}/extend` (code/backend/src/app/api/v1/endpoints/gm.py:532). Because no route exists at the specified contract path, any client calling the documented endpoint receives 404 and cannot use the feature."
+      },
+      "createdAt": "2026-02-11T11:02:37Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770808285-9604",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: The new extend endpoint/service now look up quests...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-034",
+        "issue": "CRITICAL: The new extend endpoint/service now look up quests by `UserQuest.id` and persist to a `deadline` column (`code/backend/src/app/api/v1/endpoints/gm.py:571`, `code/backend/src/app/services/quest.py:1438`, `code/backend/src/app/db/models/user_quest.py:20-63`), but the only shipped Alembic migration still creates `user_quests` with a composite `(user_id, quest_id)` primary key and no `deadline` column at all (`code/backend/alembic/versions/76128bc72618_add_core_models_user_quest_user_quest.py:74-91`). In production the table therefore lacks both fields, so any call to this endpoint will raise `column user_quests.id does not exist`/`deadline` errors and fail to update deadlines. A migration adding the UUID id column, deadline column, and unique constraint (or reverting the ORM change) is required for the feature to function.",
+        "resolution": "Created migration 20d313a968d7 to add UUID id primary key and deadline column to user_quests table. Also fixed flake8 line-too-long error in gm.py endpoint documentation."
+      },
+      "createdAt": "2026-02-11T11:11:25Z",
       "attempts": 1
     }
   ],

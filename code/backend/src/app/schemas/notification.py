@@ -18,6 +18,7 @@ class NotificationType(str, Enum):
     ACHIEVEMENT_UNLOCKED = "achievement_unlocked"
     TIER_UPDATED = "tier_updated"
     QUEST_COMPLETED = "quest_completed"
+    EXTENSION_GRANTED = "extension_granted"
 
 
 class NotificationResponse(BaseModel):

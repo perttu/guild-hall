@@ -1,9 +1,9 @@
 """UserQuest model."""
 
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -24,17 +24,23 @@ class UserQuest(Base):
 
     __tablename__ = "user_quests"
 
-    # Composite primary key (user_id, quest_id)
+    # Primary key
+    id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        nullable=False,
+    )
+
+    # Foreign keys (unique combination enforced by constraint)
     user_id: Mapped[UUID] = mapped_column(
         PostgreSQLUUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True,
         nullable=False,
     )
     quest_id: Mapped[UUID] = mapped_column(
         PostgreSQLUUID(as_uuid=True),
         ForeignKey("quests.id", ondelete="CASCADE"),
-        primary_key=True,
         nullable=False,
     )
 
@@ -71,8 +77,11 @@ class UserQuest(Base):
         nullable=True,
     )
 
-    # Indexes
+    # Indexes and constraints
     __table_args__ = (
+        UniqueConstraint(
+            "user_id", "quest_id", name="user_quests_user_id_quest_id_key"
+        ),
         Index("idx_user_quests_user_id", "user_id"),
         Index("idx_user_quests_quest_id", "quest_id"),
         Index("idx_user_quests_status", "status"),
@@ -81,6 +90,6 @@ class UserQuest(Base):
     def __repr__(self) -> str:
         """String representation."""
         return (
-            f"<UserQuest(user_id={self.user_id}, "
+            f"<UserQuest(id={self.id}, user_id={self.user_id}, "
             f"quest_id={self.quest_id}, status={self.status})>"
         )
