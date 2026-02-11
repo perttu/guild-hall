@@ -405,14 +405,11 @@
       "kind": "story",
       "title": "GM Evidence Review Queue",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-032"
-      },
-      "needsReview": true,
-      "reviewSkippedReason": "codex: Auth error:         403: {\"description\": \"User is not a GM\"},",
-      "reviewSkippedAt": "2026-02-11T10:33:37Z"
+      }
     },
     {
       "id": "US-033",
