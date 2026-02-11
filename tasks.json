@@ -96,10 +96,12 @@
       "kind": "story",
       "title": "Additional Middleware (CORS, Rate Limiting, Logging)",
       "tier": 2,
-      "status": "in_progress",
-      "attempts": 1,
+      "status": "done",
+      "attempts": 2,
       "context": {
-        "storyId": "US-008"
+        "storyId": "US-008",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {

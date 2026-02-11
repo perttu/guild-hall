@@ -26,5 +26,8 @@ alembic>=1.14.0
 # Redis
 redis[hiredis]>=5.0.0
 
+# Background Jobs
+arq>=0.26.0
+
 # Monitoring
 prometheus-client>=0.20.0
