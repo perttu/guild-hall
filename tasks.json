@@ -547,17 +547,11 @@
       "kind": "story",
       "title": "Replace Quest Hooks with API Calls",
       "tier": 2,
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "context": {
         "storyId": "US-043"
-      },
-      "blockedBy": [
-        "FIX-REVIEW-1770817090-13579"
-      ],
-      "needsReview": true,
-      "reviewSkippedReason": "codex: Auth error:                     status_code=status.HTTP_403_FORBIDDEN,",
-      "reviewSkippedAt": "2026-02-11T13:45:35Z"
+      }
     },
     {
       "id": "US-044",
