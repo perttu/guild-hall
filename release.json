@@ -481,7 +481,7 @@
       "dependencies": [
         "US-023"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "US-025",
