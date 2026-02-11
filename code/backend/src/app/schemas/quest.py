@@ -298,3 +298,77 @@ class LeaderboardResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class ObjectiveCreateRequest(BaseModel):
+    """Request schema for creating an objective within a quest."""
+
+    title: str = Field(..., description="Objective title", min_length=1)
+    description: str | None = Field(None, description="Objective description")
+    evidence_required: bool = Field(
+        True, description="Whether evidence is required for this objective"
+    )
+    evidence_type: str = Field(
+        "text",
+        description="Type of evidence required (none|text|link|text_or_link)",
+        pattern="^(none|text|link|text_or_link)$",
+    )
+    depends_on_id: UUID | None = Field(
+        None, description="ID of objective this depends on"
+    )
+    order: int = Field(0, description="Display order", ge=0)
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class QuestCreateRequest(BaseModel):
+    """Request schema for GM users to create a new quest."""
+
+    title: str = Field(..., description="Quest title", min_length=1, max_length=255)
+    description: str | None = Field(None, description="Quest description")
+    points: int = Field(..., description="Points awarded for completion", ge=0)
+    difficulty: str = Field(
+        ...,
+        description="Quest difficulty level",
+        pattern="^(easy|medium|hard)$",
+    )
+    category_id: UUID = Field(..., description="Category UUID")
+    acceptance_deadline: datetime | None = Field(
+        None, description="Deadline to accept quest"
+    )
+    completion_days: int | None = Field(
+        None, description="Days allowed for completion", ge=1
+    )
+    objectives: list[ObjectiveCreateRequest] = Field(
+        ..., description="List of objectives for this quest", min_length=1
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class QuestCreateResponse(BaseModel):
+    """Response schema for GM quest creation endpoint."""
+
+    id: UUID = Field(..., description="Quest UUID")
+    title: str = Field(..., description="Quest title")
+    description: str | None = Field(None, description="Quest description")
+    points: int = Field(..., description="Points awarded for completion")
+    difficulty: str = Field(..., description="Quest difficulty (easy|medium|hard)")
+    status: str = Field(..., description="Quest status (should be 'draft')")
+    category: CategoryResponse | None = Field(None, description="Quest category")
+    acceptance_deadline: datetime | None = Field(
+        None, description="Deadline to accept quest"
+    )
+    completion_days: int | None = Field(None, description="Days allowed for completion")
+    objectives: list[ObjectiveResponse] = Field(..., description="Created objectives")
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True

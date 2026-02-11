@@ -4348,3 +4348,53 @@ Response 200:
 }
 ```
 
+
+## 2026-02-11 11:51 - US-029
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-030
+
+**Preconditions:**
+- Remote Supabase database must be running and accessible
+- Database must have existing schema with tables: quests, objectives, categories, users
+- Auth middleware must be configured and working (JWT token validation)
+- User with role='gm' must exist for testing
+- Categories table must have at least one category record for testing
+
+**False-green risks:**
+1. Tests pass but quest creation doesn't validate GM role properly (mock user has wrong role in test)
+2. Tests pass but transaction rollback doesn't work (objectives get created even if quest fails)
+3. Tests pass but foreign key constraint on category_id isn't enforced (invalid category_id accepted)
+4. Tests pass but objectives array validation is too loose (accepts empty array or missing required fields)
+5. Tests pass but endpoint is never registered in the router (route doesn't actually exist)
+
+**Required proofs:**
+- GM user receives 201 Created with quest object containing id, all input fields, and embedded objectives array
+- Non-GM user receives 403 Forbidden when calling the endpoint
+- Database query shows quest row exists with status='draft' and all objectives rows exist with correct quest_id foreign key
+- Missing required field (e.g., title) returns 422 with validation error details
+- Invalid category_id returns 422 or 400 with appropriate error
+
+**Negative behavior:**
+- Endpoint returns 404 if route not registered properly
+- Returns 401 if no auth token provided
+- Returns 403 if user is not GM role
+- Returns 422 if request body validation fails (missing required fields, wrong types)
+- Database has no quest or objective records if transaction fails
+- Returns 400 if category_id doesn't exist (foreign key constraint)
+
+**Contracts:**
+- Quest model: id, title, description, points, difficulty, status, category_id, acceptance_deadline, completion_days
+- Objective model: id, quest_id, title, description, evidence_required, evidence_type, depends_on_id, order
+- User model: id, role (must be "gm" for authorization)
+- get_current_user dependency: returns user_id string from JWT token
+- QuestService: database session management, transaction handling
+
+---
+
+## 2026-02-11 12:03 - FIX-REVIEW-1770803933-1492
+Status: DONE
+Batched fixes applied for story US-030
+---

@@ -369,7 +369,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-029"
+        "storyId": "US-029",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -377,11 +379,14 @@
       "kind": "story",
       "title": "GM Quest Creation Endpoint",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-030"
-      }
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770803933-1492"
+      ]
     },
     {
       "id": "US-031",
@@ -652,6 +657,20 @@
         "issue": "code/backend/src/app/api/v1/endpoints/quests.py:307 – The new `/quests/{quest_id}/accept` handler never persists the calculated deadline to the `UserQuest` row; it only stores `status` and `accepted_at` while returning an in-memory `deadline` value. The story explicitly requires the UserQuest record to be created with the calculated deadline (and the schema mentions a deadline column), so the database will hold `NULL` for this critical field even though the API reports a value, breaking downstream logic and violating the acceptance criteria. Set the `deadline` attribute on `UserQuest` before adding/committing."
       },
       "createdAt": "2026-02-11T08:02:42Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770803933-1492",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL (code/backend/src/app/services/quest.py:613): `crea...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-030",
+        "issue": "CRITICAL (code/backend/src/app/services/quest.py:613): `create_quest_with_objectives` never verifies that the supplied `category_id` refers to an existing category or converts DB integrity errors into a user-facing response. If a client posts any well-formed but non-existent UUID, the `Quest` insert violates the FK and FastAPI responds with a 500 instead of the 4xx validation error required by US-030. Add a select/load of the category (and raise 404/422 when missing) or catch the `IntegrityError` so invalid data doesn’t crash the endpoint."
+      },
+      "createdAt": "2026-02-11T09:58:53Z",
       "attempts": 1
     }
   ],

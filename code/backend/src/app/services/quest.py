@@ -610,6 +610,117 @@ class QuestService:
 
         return results
 
+    async def create_quest_with_objectives(
+        self,
+        user_id: str,
+        title: str,
+        description: str | None,
+        points: int,
+        difficulty: str,
+        category_id: UUID,
+        acceptance_deadline: datetime | None,
+        completion_days: int | None,
+        objectives_data: list[dict[str, object]],
+    ) -> Quest:
+        """
+        Create a new quest with objectives in a single transaction.
+
+        Business Rules:
+        - User must have role='gm' (403 if not)
+        - Category must exist (foreign key constraint)
+        - Quest is created with status='draft'
+        - All objectives are created atomically with the quest
+        - Transaction ensures quest and objectives are created together or not at all
+
+        Args:
+            user_id: User ID (UUID string) - must be GM
+            title: Quest title
+            description: Quest description (optional)
+            points: Points awarded for completion
+            difficulty: Quest difficulty (easy|medium|hard)
+            category_id: Category UUID (must exist)
+            acceptance_deadline: Deadline to accept quest (optional)
+            completion_days: Days allowed for completion (optional)
+            objectives_data: List of objective data dictionaries
+
+        Returns:
+            Created Quest with related category and objectives loaded
+
+        Raises:
+            HTTPException: 403 if user is not GM,
+                          404 if category not found,
+                          422 if validation fails
+        """
+        user_uuid = UUID(user_id)
+
+        # Verify user is GM
+        user_query = select(User).where(User.id == user_uuid)
+        user_result = await self.db.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if user is None or user.role != "gm":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only GM users can create quests",
+            )
+
+        # Verify category exists before creating quest
+        from app.db.models.category import Category
+
+        category_query = select(Category).where(Category.id == category_id)
+        category_result = await self.db.execute(category_query)
+        category = category_result.scalar_one_or_none()
+
+        if category is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Category with id {category_id} not found",
+            )
+
+        # Create quest with status='draft'
+        quest = Quest(
+            title=title,
+            description=description,
+            points=points,
+            difficulty=difficulty,
+            status="draft",
+            category_id=category_id,
+            acceptance_deadline=acceptance_deadline,
+            completion_days=completion_days,
+        )
+        self.db.add(quest)
+        await self.db.flush()  # Get quest.id before creating objectives
+
+        # Create objectives with quest_id foreign key
+        for obj_data in objectives_data:
+            objective = Objective(
+                quest_id=quest.id,
+                title=obj_data["title"],
+                description=obj_data.get("description"),
+                evidence_required=obj_data.get("evidence_required", True),
+                evidence_type=obj_data.get("evidence_type", "text"),
+                depends_on_id=obj_data.get("depends_on_id"),
+                order=obj_data.get("order", 0),
+            )
+            self.db.add(objective)
+
+        # Commit transaction (creates quest and all objectives atomically)
+        await self.db.commit()
+
+        # Reload quest with relationships for response
+        quest_query = (
+            select(Quest)
+            .where(Quest.id == quest.id)
+            .options(
+                selectinload(Quest.category),
+                selectinload(Quest.objectives),
+            )
+        )
+        quest_result = await self.db.execute(quest_query)
+        created_quest = quest_result.scalar_one()
+
+        return created_quest
+
     async def submit_objective_evidence(
         self, user_id: str, objective_id: UUID, evidence: str
     ) -> UserObjective:
