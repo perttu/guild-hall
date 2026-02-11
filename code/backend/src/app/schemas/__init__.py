@@ -7,6 +7,7 @@ from app.schemas.auth import (
     AuthToken,
     UserResponse,
 )
+from app.schemas.privacy import PrivacySettingsResponse, PrivacySettingsUpdate
 from app.schemas.quest import (
     CategoryResponse,
     LeaderboardEntryResponse,
@@ -28,4 +29,6 @@ __all__ = [
     "LeaderboardEntryResponse",
     "LeaderboardResponse",
     "SkillTierResponse",
+    "PrivacySettingsResponse",
+    "PrivacySettingsUpdate",
 ]

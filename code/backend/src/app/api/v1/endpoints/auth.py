@@ -14,6 +14,7 @@ from app.core.security import (
     verify_token,
 )
 from app.db.models import User
+from app.db.models.privacy_settings import PrivacySettings
 from app.schemas.auth import (
     AuthLogin,
     AuthRefreshRequest,
@@ -34,7 +35,9 @@ router = APIRouter()
         201: {"description": "User successfully registered"},
         400: {"description": "Email already registered"},
         422: {
-            "description": "Validation error (invalid email format or password too short)"
+            "description": (
+                "Validation error (invalid email format or password too short)"
+            )
         },
     },
 )
@@ -80,6 +83,14 @@ async def register(
         db.add(new_user)
         await db.flush()  # Get the user ID before commit
         await db.refresh(new_user)
+
+        # Create default privacy settings for the new user
+        privacy_settings = PrivacySettings(
+            user_id=new_user.id,
+            profile_public=True,
+            show_on_leaderboard=True,
+        )
+        db.add(privacy_settings)
 
         # Generate tokens
         access_token = create_access_token(user_id=str(new_user.id))

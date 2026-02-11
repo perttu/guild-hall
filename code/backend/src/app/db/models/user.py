@@ -11,6 +11,7 @@ from app.db.base import Base, TimestampMixin, UUIDMixin
 
 if TYPE_CHECKING:
     from app.db.models.notification import Notification
+    from app.db.models.privacy_settings import PrivacySettings
     from app.db.models.skill_tier import SkillTier
     from app.db.models.user_achievement import UserAchievement
     from app.db.models.user_objective import UserObjective
@@ -60,6 +61,12 @@ class User(Base, UUIDMixin, TimestampMixin):
         foreign_keys="UserRole.user_id",
         back_populates="user",
         cascade="all, delete-orphan",
+    )
+    privacy_settings: Mapped["PrivacySettings | None"] = relationship(
+        "PrivacySettings",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        uselist=False,
     )
 
     # Indexes

@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_current_user, get_db
-from app.db.models import User, UserAchievement, UserQuest, UserStreak
+from app.db.models import PrivacySettings, User, UserAchievement, UserQuest, UserStreak
+from app.schemas.privacy import PrivacySettingsResponse, PrivacySettingsUpdate
 from app.schemas.quest import (
     MyQuestResponse,
     ObjectiveProgressResponse,
@@ -508,3 +509,123 @@ async def get_user_achievements(
         items.append(item)
 
     return items
+
+
+@router.get(
+    "/privacy",
+    response_model=PrivacySettingsResponse,
+    summary="Get user privacy settings",
+    responses={
+        200: {"description": "User privacy settings"},
+        401: {"description": "Unauthorized - authentication required"},
+        404: {"description": "Privacy settings not found (auto-create recommended)"},
+    },
+)
+async def get_privacy_settings(
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> PrivacySettingsResponse:
+    """
+    Get authenticated user's privacy settings.
+
+    Returns privacy settings for controlling profile and leaderboard visibility:
+    - profile_public: Whether profile is publicly visible
+    - show_on_leaderboard: Whether user appears on leaderboard
+
+    Authorization:
+    - Requires authentication (JWT token)
+
+    Returns:
+    - Privacy settings with current values
+    - If no settings exist, creates default settings (both true)
+
+    Raises:
+    - 401 Unauthorized: No authentication token provided
+    """
+    user_uuid = UUID(user_id)
+
+    # Get privacy settings
+    privacy_query = select(PrivacySettings).where(PrivacySettings.user_id == user_uuid)
+    privacy_result = await db.execute(privacy_query)
+    privacy_settings = privacy_result.scalar_one_or_none()
+
+    # If no privacy settings exist, create defaults
+    if privacy_settings is None:
+        privacy_settings = PrivacySettings(
+            user_id=user_uuid,
+            profile_public=True,
+            show_on_leaderboard=True,
+        )
+        db.add(privacy_settings)
+        await db.commit()
+        await db.refresh(privacy_settings)
+
+    return PrivacySettingsResponse(
+        user_id=privacy_settings.user_id,
+        profile_public=privacy_settings.profile_public,
+        show_on_leaderboard=privacy_settings.show_on_leaderboard,
+    )
+
+
+@router.put(
+    "/privacy",
+    response_model=PrivacySettingsResponse,
+    summary="Update user privacy settings",
+    responses={
+        200: {"description": "Privacy settings updated successfully"},
+        401: {"description": "Unauthorized - authentication required"},
+        422: {"description": "Validation error"},
+    },
+)
+async def update_privacy_settings(
+    privacy_update: PrivacySettingsUpdate,
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> PrivacySettingsResponse:
+    """
+    Update authenticated user's privacy settings.
+
+    Updateable fields:
+    - profile_public: Whether profile is publicly visible
+    - show_on_leaderboard: Whether user appears on leaderboard
+
+    Authorization:
+    - Requires authentication (JWT token)
+
+    Returns:
+    - Updated privacy settings
+
+    Raises:
+    - 401 Unauthorized: No authentication token provided
+    """
+    user_uuid = UUID(user_id)
+
+    # Get or create privacy settings
+    privacy_query = select(PrivacySettings).where(PrivacySettings.user_id == user_uuid)
+    privacy_result = await db.execute(privacy_query)
+    privacy_settings = privacy_result.scalar_one_or_none()
+
+    if privacy_settings is None:
+        # Create new settings with defaults, then update
+        privacy_settings = PrivacySettings(
+            user_id=user_uuid,
+            profile_public=True,
+            show_on_leaderboard=True,
+        )
+        db.add(privacy_settings)
+
+    # Update fields
+    if privacy_update.profile_public is not None:
+        privacy_settings.profile_public = privacy_update.profile_public
+    if privacy_update.show_on_leaderboard is not None:
+        privacy_settings.show_on_leaderboard = privacy_update.show_on_leaderboard
+
+    # Commit changes
+    await db.commit()
+    await db.refresh(privacy_settings)
+
+    return PrivacySettingsResponse(
+        user_id=privacy_settings.user_id,
+        profile_public=privacy_settings.profile_public,
+        show_on_leaderboard=privacy_settings.show_on_leaderboard,
+    )

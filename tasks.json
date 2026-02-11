@@ -458,7 +458,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-036"
+        "storyId": "US-036",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -466,11 +468,17 @@
       "kind": "story",
       "title": "Privacy Settings",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-037"
-      }
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770810235-12511"
+      ],
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error:  ✅ Returns 401 if not authenticated (test_get_profile_unauthorized, test_update_unauthorized)",
+      "reviewSkippedAt": "2026-02-11T11:50:56Z"
     },
     {
       "id": "US-038",
@@ -735,6 +743,20 @@
         "resolution": "Created migration 20d313a968d7 to add UUID id primary key and deadline column to user_quests table. Also fixed flake8 line-too-long error in gm.py endpoint documentation."
       },
       "createdAt": "2026-02-11T11:11:25Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770810235-12511",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Newly registered users never get a `privacy_settings` row, s...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-037",
+        "issue": "Newly registered users never get a `privacy_settings` row, so the leaderboard service (`code/backend/src/app/services/leaderboard.py:48-121`) performs an inner join on `privacy_settings` and silently excludes every new user until they happen to call the privacy endpoints. This violates AC \"Privacy settings created with defaults on user registration\" and breaks the requirement that leaderboard-visible defaults are true. Create default privacy settings inside the registration transaction (`code/backend/src/app/api/v1/endpoints/auth.py:41-105`) or via a DB trigger so every user has a row immediately."
+      },
+      "createdAt": "2026-02-11T11:43:55Z",
       "attempts": 1
     }
   ],

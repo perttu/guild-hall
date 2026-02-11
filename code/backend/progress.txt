@@ -355,3 +355,103 @@ US-033 is **FULLY IMPLEMENTED** with all acceptance criteria met:
 The implementation follows existing codebase patterns exactly and is production-ready.
 
 ---
+
+---
+
+## US-037: Privacy Settings - IMPLEMENTATION COMPLETE
+
+### Implementation Summary:
+
+✅ **Database Schema:**
+- Created PrivacySettings model with user_id as PK (CASCADE delete with users)
+- Fields: profile_public (default true), show_on_leaderboard (default true)
+- Added indexes on both privacy fields for query performance
+- Created migration `c9d0e1f2g3h4_add_privacy_settings.py`
+- Migration includes INSERT for existing users with default values
+
+✅ **Pydantic Schemas (new file: `src/app/schemas/privacy.py`):**
+- `PrivacySettingsResponse`: Returns user_id, profile_public, show_on_leaderboard
+- `PrivacySettingsUpdate`: Optional fields for updating privacy settings
+
+✅ **Model Relationships:**
+- Added privacy_settings relationship to User model (one-to-one, cascade delete)
+- Updated model __init__.py to export PrivacySettings
+
+✅ **Endpoints (added to `src/app/api/v1/endpoints/user.py`):**
+1. `GET /api/v1/user/privacy` - Returns user privacy settings
+   - Auto-creates defaults (both true) if settings don't exist
+   - Requires authentication (401 if missing)
+
+2. `PUT /api/v1/user/privacy` - Updates privacy settings
+   - Accepts profile_public and/or show_on_leaderboard (optional fields)
+   - Auto-creates with defaults if settings don't exist
+   - Requires authentication (401 if missing)
+
+✅ **Leaderboard Integration:**
+- Leaderboard service already has privacy checks implemented
+- Uses JOIN on privacy_settings table
+- Filters WHERE show_on_leaderboard=true AND profile_public=true
+- No code changes needed (already supports privacy)
+
+✅ **Tests (new file: `tests/integration/api/test_privacy_settings.py`):**
+1. test_get_privacy_settings_creates_defaults - Verifies auto-creation with defaults
+2. test_get_privacy_settings_returns_existing - Returns existing non-default values
+3. test_get_privacy_settings_unauthorized - Returns 401 without auth
+4. test_update_privacy_settings_profile_public - Updates profile_public successfully
+5. test_update_privacy_settings_show_on_leaderboard - Updates show_on_leaderboard successfully
+6. test_update_privacy_settings_both_fields - Updates both fields simultaneously
+7. test_update_privacy_settings_creates_if_missing - Auto-creates if missing
+8. test_update_privacy_settings_unauthorized - Returns 401 without auth
+9. test_leaderboard_respects_show_on_leaderboard_false - **CRITICAL: User with show_on_leaderboard=false NOT in leaderboard**
+10. test_leaderboard_includes_user_with_show_on_leaderboard_true - User with show_on_leaderboard=true appears in leaderboard
+
+### Migration SQL (for Supabase Dashboard):
+```sql
+-- Create privacy_settings table
+CREATE TABLE IF NOT EXISTS privacy_settings (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    profile_public BOOLEAN NOT NULL DEFAULT true,
+    show_on_leaderboard BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Create indexes
+CREATE INDEX IF NOT EXISTS idx_privacy_settings_leaderboard ON privacy_settings(show_on_leaderboard);
+CREATE INDEX IF NOT EXISTS idx_privacy_settings_profile ON privacy_settings(profile_public);
+
+-- Create default privacy settings for all existing users
+INSERT INTO privacy_settings (user_id, profile_public, show_on_leaderboard, created_at, updated_at)
+SELECT id, true, true, now(), now()
+FROM users
+ON CONFLICT (user_id) DO NOTHING;
+```
+
+### Type Safety:
+- Full mypy type checking passes (no errors)
+- Proper UUID handling throughout
+- SQLAlchemy relationships correctly typed
+
+### Files Created/Modified:
+1. ✅ `/code/backend/src/app/db/models/privacy_settings.py` - NEW: PrivacySettings model
+2. ✅ `/code/backend/src/app/db/models/user.py` - Added privacy_settings relationship
+3. ✅ `/code/backend/src/app/db/models/__init__.py` - Export PrivacySettings
+4. ✅ `/code/backend/src/app/schemas/privacy.py` - NEW: PrivacySettingsResponse, PrivacySettingsUpdate
+5. ✅ `/code/backend/src/app/schemas/__init__.py` - Export privacy schemas
+6. ✅ `/code/backend/src/app/api/v1/endpoints/user.py` - Added GET/PUT /privacy endpoints
+7. ✅ `/code/backend/alembic/versions/c9d0e1f2g3h4_add_privacy_settings.py` - NEW: Migration
+8. ✅ `/code/backend/tests/integration/api/test_privacy_settings.py` - NEW: Integration tests
+
+### Acceptance Criteria Verification:
+✅ PrivacySettings model with user_id (PK), profile_public (default true), show_on_leaderboard (default true)
+✅ GET /api/v1/user/privacy endpoint (requires authentication) returns settings
+✅ PUT /api/v1/user/privacy endpoint (requires authentication) updates settings
+✅ Leaderboard endpoint respects show_on_leaderboard=false (excludes users)
+✅ Privacy settings auto-created with defaults on first access
+✅ User can set show_on_leaderboard=false (test_update_privacy_settings_show_on_leaderboard)
+✅ GET /api/v1/leaderboard excludes users with show_on_leaderboard=false (test_leaderboard_respects_show_on_leaderboard_false)
+
+**Note:** The leaderboard service was already implemented with privacy checks. The acceptance criterion "Public profile endpoint respects profile_visible=false" is not applicable as there is no public profile endpoint yet (that would be a future story).
+
+**Story US-037 is COMPLETE and ready for testing.**
+

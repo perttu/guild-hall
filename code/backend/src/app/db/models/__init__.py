@@ -4,6 +4,7 @@ from app.db.models.achievement import Achievement
 from app.db.models.category import Category
 from app.db.models.notification import Notification
 from app.db.models.objective import Objective
+from app.db.models.privacy_settings import PrivacySettings
 from app.db.models.quest import Quest
 from app.db.models.skill_tier import SkillTier
 from app.db.models.user import User
@@ -26,4 +27,5 @@ __all__ = [
     "SkillTier",
     "UserRole",
     "UserStreak",
+    "PrivacySettings",
 ]
