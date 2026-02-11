@@ -1,6 +1,72 @@
 """FastAPI dependency functions for endpoint injection."""
 
+from collections.abc import AsyncGenerator
+
 from fastapi import HTTPException, Request, status
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+from app.core.config import settings
+
+# Lazy initialization of engine and session maker
+_async_engine: AsyncEngine | None = None
+_async_session_maker: async_sessionmaker[AsyncSession] | None = None
+
+
+def get_engine() -> AsyncEngine:
+    """Get or create async database engine."""
+    global _async_engine
+    if _async_engine is None:
+        _async_engine = create_async_engine(
+            settings.database_url,
+            echo=settings.database_echo,
+            pool_size=settings.database_pool_size,
+            max_overflow=settings.database_max_overflow,
+            pool_timeout=settings.database_pool_timeout,
+            pool_recycle=settings.database_pool_recycle,
+        )
+    return _async_engine
+
+
+def get_session_maker() -> async_sessionmaker[AsyncSession]:
+    """Get or create async session maker."""
+    global _async_session_maker
+    if _async_session_maker is None:
+        _async_session_maker = async_sessionmaker(
+            get_engine(),
+            class_=AsyncSession,
+            expire_on_commit=False,
+        )
+    return _async_session_maker
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """
+    Provide async database session for endpoint dependency injection.
+
+    Yields:
+        AsyncSession: Database session with automatic commit/rollback
+
+    Example:
+        >>> @app.get("/users")
+        >>> async def get_users(db: AsyncSession = Depends(get_db)):
+        >>>     result = await db.execute(select(User))
+        >>>     return result.scalars().all()
+    """
+    session_maker = get_session_maker()
+    async with session_maker() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await session.close()
 
 
 def get_current_user(request: Request) -> str:

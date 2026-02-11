@@ -94,20 +94,47 @@ async def db_session(
 
 
 @pytest_asyncio.fixture(scope="function")
-async def async_client() -> AsyncGenerator[AsyncClient, None]:
+async def async_client(async_engine: AsyncEngine) -> AsyncGenerator[AsyncClient, None]:
     """
     Provide httpx.AsyncClient for API testing.
 
     Creates a test client that can make HTTP requests to the FastAPI app
     without needing to start a real server.
+
+    Overrides database dependency to use test database engine.
     """
+    from app.core.dependencies import get_db
+
     app = create_app()
+
+    # Override get_db dependency to use test database
+    async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
+        """Override database session for testing."""
+        async_session_maker = async_sessionmaker(
+            async_engine,
+            class_=AsyncSession,
+            expire_on_commit=False,
+        )
+        async with async_session_maker() as session:
+            try:
+                yield session
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                raise
+            finally:
+                await session.close()
+
+    app.dependency_overrides[get_db] = override_get_db
 
     async with AsyncClient(
         transport=ASGITransport(app=app),
         base_url="http://test",
     ) as client:
         yield client
+
+    # Clean up dependency overrides
+    app.dependency_overrides.clear()
 
 
 @pytest_asyncio.fixture

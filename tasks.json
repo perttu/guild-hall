@@ -125,7 +125,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-010"
+        "storyId": "US-010",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -133,11 +135,14 @@
       "kind": "story",
       "title": "Auth Endpoints (Register, Login, Refresh)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-011"
-      }
+      },
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Rate limit: **Description:** Implement authentication endpoints for user registration, login, and token refresh with Pydantic validation schemas. Include email/password validation, rate limiting, and proper error handling for common auth failures.",
+      "reviewSkippedAt": "2026-02-11T07:47:30Z"
     },
     {
       "id": "US-012",

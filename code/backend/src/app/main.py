@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import generate_latest
 
+from app.api.v1 import api_router
 from app.core.config import settings
 from app.core.correlation import CorrelationIdMiddleware
 from app.core.dependencies import get_current_user
@@ -59,6 +60,9 @@ def create_app() -> FastAPI:
             content=generate_latest(),
             media_type="text/plain; version=0.0.4; charset=utf-8",
         )
+
+    # Include API v1 router
+    app.include_router(api_router, prefix=settings.api_v1_prefix)
 
     # Test protected endpoint
     @app.get("/api/v1/user/profile", tags=["user"])

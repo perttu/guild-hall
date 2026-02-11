@@ -28,6 +28,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         "/redoc",
         "/openapi.json",
         "/auth",
+        "/api/v1/auth",  # Auth endpoints under API prefix
     ]
 
     async def dispatch(
