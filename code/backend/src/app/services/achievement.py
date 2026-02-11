@@ -1,5 +1,6 @@
 """Achievement service layer for business logic."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -7,7 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Achievement, User, UserObjective, UserQuest
+from app.db.models import Achievement, User, UserAchievement, UserObjective, UserQuest
 
 
 class AchievementService:
@@ -224,3 +225,34 @@ class AchievementService:
         # TODO: Implement achievement checking logic
         # For now, return empty list (no achievements unlocked)
         return []
+
+    async def get_user_achievements(
+        self, user_id: str
+    ) -> list[tuple[Achievement, datetime]]:
+        """
+        Get all achievements unlocked by a user.
+
+        Returns achievements with their unlock timestamps, sorted by
+        unlocked_at descending (most recent first).
+
+        Args:
+            user_id: User ID (UUID string)
+
+        Returns:
+            List of tuples containing (Achievement, unlocked_at)
+            sorted by unlocked_at descending
+        """
+        # Convert string to UUID
+        user_uuid = UUID(user_id)
+
+        # Query UserAchievement with Achievement join
+        query = (
+            select(Achievement, UserAchievement.unlocked_at)
+            .join(UserAchievement, Achievement.id == UserAchievement.achievement_id)
+            .where(UserAchievement.user_id == user_uuid)
+            .order_by(UserAchievement.unlocked_at.desc())
+        )
+
+        result = await self.db.execute(query)
+        rows = result.all()
+        return [(row[0], row[1]) for row in rows]

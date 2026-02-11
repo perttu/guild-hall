@@ -7,7 +7,14 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, hash_password
-from app.db.models import Category, Objective, Quest, User, UserObjective, UserQuest
+from app.db.models import (
+    Category,
+    Objective,
+    Quest,
+    User,
+    UserObjective,
+    UserQuest,
+)
 
 
 @pytest.mark.asyncio

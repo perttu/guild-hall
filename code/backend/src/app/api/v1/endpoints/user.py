@@ -11,8 +11,10 @@ from app.schemas.quest import (
     ObjectiveProgressResponse,
     QuestDetailResponse,
     SubmitEvidenceRequest,
+    UserAchievementResponse,
     UserObjectiveResponse,
 )
+from app.services.achievement import AchievementService
 from app.services.quest import QuestService
 
 router = APIRouter()
@@ -269,3 +271,53 @@ async def submit_objective_evidence(
         reviewed_at=user_objective.reviewed_at,
         feedback=user_objective.feedback,
     )
+
+
+@router.get(
+    "/achievements",
+    response_model=list[UserAchievementResponse],
+    summary="Get user's unlocked achievements",
+    responses={
+        200: {"description": "List of user's unlocked achievements"},
+        401: {"description": "Unauthorized - authentication required"},
+    },
+)
+async def get_user_achievements(
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> list[UserAchievementResponse]:
+    """
+    Get authenticated user's unlocked achievements.
+
+    Returns achievement details with unlock timestamps:
+    - Achievement details (name, description, badge_id, rarity)
+    - unlocked_at timestamp
+
+    Sorting:
+    - Results sorted by unlocked_at descending (most recent first)
+
+    Authorization:
+    - Requires authentication (JWT token)
+    - Returns only the authenticated user's achievements
+
+    Returns:
+    - List of unlocked achievement records with details
+    - Empty array if user has no achievements
+    """
+    service = AchievementService(db)
+    achievements_data = await service.get_user_achievements(user_id)
+
+    # Build response
+    items = []
+    for achievement, unlocked_at in achievements_data:
+        item = UserAchievementResponse(
+            id=achievement.id,
+            name=achievement.name,
+            description=achievement.description,
+            badge_id=achievement.badge_id,
+            rarity=achievement.rarity,
+            unlocked_at=unlocked_at,
+        )
+        items.append(item)
+
+    return items

@@ -3708,3 +3708,44 @@ Examples:
 
 Status: IMPLEMENTATION COMPLETE, READY FOR QUALITY GATES
 ---
+
+## 2026-02-11 11:08 - US-023
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-024
+
+**Preconditions:**
+- Database with `achievements` and `user_achievements` tables populated
+- Authentication system working (JWT tokens)
+- Backend server running on port 8001
+- User must be authenticated to access endpoint
+
+**False-green risks:**
+1. Test returns hardcoded data instead of actual DB query (query never executes)
+2. Test passes with mock user but fails with real JWT auth (auth not tested)
+3. Endpoint returns ALL users' achievements instead of filtered by user_id (joins broken)
+4. Achievement details missing (returns IDs but not full object with name/description/badge/rarity)
+5. Sorting not actually applied (returns unsorted but test only checks presence)
+
+**Required proofs:**
+- API call with valid JWT returns 200 status
+- Response is array of achievement objects with fields: name, description, badge_id, rarity, unlocked_at
+- Array sorted by unlocked_at descending (most recent first)
+- Only returns achievements for authenticated user (not other users' data)
+- New user returns empty array []
+- After unlocking achievement via service, it appears in this endpoint
+
+**Negative behavior:**
+- Without auth token: 401 Unauthorized
+- With invalid token: 401 Unauthorized
+- User with no achievements: empty array [] (not error)
+- Deleted achievement should not appear (or handle gracefully)
+
+**Contracts:**
+- Database schema: `user_achievements` table with columns: user_id, achievement_id, unlocked_at
+- Database schema: `achievements` table with columns: id, name, description, badge_id, rarity
+- Auth dependency: `get_current_user` from `app.core.dependencies` returns user_id string
+- Response schema: Array of objects with achievement details + unlocked_at timestamp
+

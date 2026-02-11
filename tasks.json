@@ -291,7 +291,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-023"
+        "storyId": "US-023",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -299,8 +301,8 @@
       "kind": "story",
       "title": "User Achievements Endpoint",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-024"
       }

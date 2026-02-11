@@ -245,3 +245,21 @@ class QuestCompletionResponse(BaseModel):
         """Pydantic config."""
 
         from_attributes = True
+
+
+class UserAchievementResponse(BaseModel):
+    """Response schema for user's unlocked achievements."""
+
+    id: UUID = Field(..., description="Achievement UUID")
+    name: str = Field(..., description="Achievement name")
+    description: str | None = Field(None, description="Achievement description")
+    badge_id: str | None = Field(None, description="Badge icon identifier")
+    rarity: str = Field(..., description="Achievement rarity level")
+    unlocked_at: datetime = Field(
+        ..., description="Timestamp when achievement was unlocked"
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
