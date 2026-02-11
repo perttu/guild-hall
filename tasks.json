@@ -160,8 +160,8 @@
       "kind": "story",
       "title": "Quest Detail Endpoint",
       "tier": 2,
-      "status": "pending",
-      "attempts": 1,
+      "status": "in_progress",
+      "attempts": 2,
       "context": {
         "storyId": "US-013"
       }

@@ -2781,3 +2781,8 @@ Acceptance criteria verification failed
 - QuestResponse schema: {id, title, description, points, difficulty, category: CategoryResponse | null, objectives_count, acceptance_deadline, completion_days}
 - GET /api/v1/quests endpoint registered in FastAPI router with prefix /api/v1
 - SQLAlchemy AsyncSession available via get_db dependency
+
+## 2026-02-11 17:30 - US-012
+Status: VERIFY_FAILED
+Acceptance criteria verification failed
+---
