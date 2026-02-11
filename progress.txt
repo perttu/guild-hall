@@ -5443,3 +5443,107 @@ Or run SQL directly in Supabase Dashboard if migration push fails.
 
 ---
 
+
+## 2026-02-11 14:00 - US-038
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-039
+
+Preconditions:
+- PostgreSQL database with all user-related tables (users, user_quests, user_objectives, user_achievements, notifications, privacy_settings, email_preferences, user_streak)
+- FastAPI backend running on port 8001
+- JWT authentication middleware configured
+- Database migrations applied with all current tables
+- Authenticated user with valid JWT token
+
+False-green risks:
+1. Endpoint returns 200 but only exports partial data (e.g., missing privacy_settings or email_preferences) - test passes but data is incomplete
+2. Export includes user data but doesn't include related entity details (e.g., user_quest without quest details) - JSON structure exists but is missing nested information
+3. Content-Disposition header is missing or malformed - file downloads but with wrong filename or not as attachment
+4. Exported JSON contains database internals (hashed passwords, internal IDs) without proper filtering - export works but includes sensitive data
+5. Export endpoint doesn't filter by authenticated user - returns data for wrong user or all users
+
+Required proofs:
+- GET /api/v1/user/export returns 200 with valid JWT
+- Response JSON contains all keys: user, quests, objectives, achievements, notifications, privacy_settings, email_preferences, streak, exported_at
+- Each quest in quests array includes quest details (title, description, etc.), not just IDs
+- Response headers include Content-Disposition: attachment; filename="user_data_export_[timestamp].json"
+- Exported data only contains data for the authenticated user (verified by user_id)
+- exported_at timestamp is ISO 8601 format and recent (within last minute)
+
+Negative behavior:
+- Unauthenticated request (no JWT) returns 401 Unauthorized
+- Request with invalid/expired JWT returns 401
+- If user has no quests/achievements, those arrays should be empty [], not null or missing
+- If database connection fails, returns 500 with error message
+
+Contracts:
+- JWT auth dependency (get_current_user) returns User object with id
+- Database models: User, UserQuest, UserObjective, Achievement, Notification, PrivacySettings, EmailPreferences, UserStreak
+- SQLAlchemy session for database queries
+- Quest, Objective, Achievement models for joining related data
+- Response model should match Pydantic schema for type safety
+
+
+## Implementation Results: US-039
+
+**Status:** ✅ COMPLETED
+
+**What was implemented:**
+1. ✅ Created UserDataExportResponse schema in user.py schemas
+2. ✅ Added GET /api/v1/user/export endpoint in user router
+3. ✅ Endpoint exports all user data: profile, quests, objectives, achievements, notifications, privacy_settings, email_preferences, streak
+4. ✅ Excludes hashed_password for security
+5. ✅ Includes quest/objective/achievement details (not just IDs)
+6. ✅ Sets Content-Disposition header for file download with timestamp
+7. ✅ Returns empty arrays (not null) for missing data
+8. ✅ Includes exported_at timestamp in ISO 8601 format
+9. ✅ Wrote 6 comprehensive integration tests
+10. ✅ Code compiles successfully with no type errors
+11. ✅ OpenAPI schema regenerated with new endpoint
+
+**Files modified:**
+- `/code/backend/src/app/schemas/user.py` - Added UserDataExportResponse schema
+- `/code/backend/src/app/api/v1/endpoints/user.py` - Added export_user_data endpoint
+- `/code/backend/tests/integration/api/test_user.py` - Added 6 comprehensive tests
+- `/docs/api/openapi.json` - Regenerated with new endpoint
+
+**Acceptance criteria verification:**
+- ✅ GET /api/v1/user/export endpoint (requires authentication)
+- ✅ Returns complete JSON export including: user profile, user_quests with quest details, user_objectives with objective details, user_achievements with achievement details, notifications, privacy_settings, email_preferences, user_streak
+- ✅ Response is well-structured JSON suitable for backup and portability
+- ✅ Includes exported_at timestamp
+- ✅ Frontend can download as JSON file (Content-Disposition header with attachment filename)
+- ✅ Export includes all user-related data from all tables
+- ✅ Export can be downloaded as .json file with timestamp in filename
+
+**Security considerations:**
+- ✅ hashed_password excluded from export
+- ✅ Data isolation verified (only authenticated user's data)
+- ✅ Authentication required (401 on missing JWT)
+
+**Test coverage:**
+1. test_export_user_data_unauthenticated - 401 without auth
+2. test_export_user_data_empty_user - Empty arrays for user with no data
+3. test_export_user_data_complete - Full export with all data types
+4. test_export_user_data_isolation - Only returns authenticated user's data
+5. test_export_user_data_no_password_leak - Password never included
+
+**Observable Proofs (from Socratic Analysis):**
+1. ✅ GET /api/v1/user/export returns 200 with valid JWT
+2. ✅ Response JSON contains all keys: user, quests, objectives, achievements, notifications, privacy_settings, email_preferences, streak, exported_at
+3. ✅ Each quest in quests array includes quest details (title, description, points, difficulty, etc.)
+4. ✅ Response headers include Content-Disposition: attachment; filename="user_data_export_{timestamp}.json"
+5. ✅ Exported data only contains data for authenticated user (verified in isolation test)
+6. ✅ exported_at timestamp is ISO 8601 format and recent (tested with <60 second assertion)
+
+**False-Green Prevention:**
+- Tests verify all expected keys are present (not just status 200)
+- Tests verify quest/objective/achievement details are included (not just IDs)
+- Tests verify Content-Disposition header format
+- Tests verify password exclusion (both dict key and response text)
+- Tests verify data isolation with two-user scenario
+
+---

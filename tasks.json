@@ -484,7 +484,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-038"
+        "storyId": "US-038",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -492,8 +494,8 @@
       "kind": "story",
       "title": "Data Export Endpoint (GDPR)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-039"
       }

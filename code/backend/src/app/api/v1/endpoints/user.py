@@ -1,18 +1,24 @@
 """User endpoints for user-specific data like accepted quests."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_current_user, get_db
 from app.db.models import (
+    Achievement,
     EmailPreferences,
+    Notification,
+    Objective,
     PrivacySettings,
+    Quest,
     User,
     UserAchievement,
+    UserObjective,
     UserQuest,
     UserStreak,
 )
@@ -29,7 +35,7 @@ from app.schemas.quest import (
     UserAchievementResponse,
     UserObjectiveResponse,
 )
-from app.schemas.user import ProfileResponse, ProfileUpdate
+from app.schemas.user import ProfileResponse, ProfileUpdate, UserDataExportResponse
 from app.services.achievement import AchievementService
 from app.services.quest import QuestService
 
@@ -762,4 +768,271 @@ async def update_email_preferences(
         user_id=email_prefs.user_id,
         weekly_progress_enabled=email_prefs.weekly_progress_enabled,
         per_event_enabled=email_prefs.per_event_enabled,
+    )
+
+
+@router.get(
+    "/export",
+    response_model=UserDataExportResponse,
+    summary="Export all user data (GDPR)",
+    responses={
+        200: {
+            "description": "Complete user data export in JSON format",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "user": {"id": "uuid", "email": "user@example.com"},
+                        "quests": [],
+                        "objectives": [],
+                        "achievements": [],
+                        "notifications": [],
+                        "privacy_settings": None,
+                        "email_preferences": None,
+                        "streak": None,
+                        "exported_at": "2026-02-11T12:00:00Z",
+                    }
+                }
+            },
+        },
+        401: {"description": "Unauthorized - authentication required"},
+    },
+)
+async def export_user_data(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user),
+) -> UserDataExportResponse:
+    """
+    Export all user personal data in JSON format (GDPR compliance).
+
+    Returns complete user data including:
+    - User profile (excluding hashed_password)
+    - User quests with quest details
+    - User objectives with objective details
+    - User achievements with achievement details
+    - Notifications
+    - Privacy settings
+    - Email preferences
+    - Activity streak
+
+    Headers:
+    - Content-Disposition: Sets filename for download as user_data_export_[timestamp].json
+
+    Authorization:
+    - Requires authentication (JWT token)
+    - Returns only the authenticated user's data
+
+    Returns:
+    - Complete JSON export of all user-related data
+    - Empty arrays for missing data (never null)
+    - exported_at timestamp in ISO 8601 format
+
+    Raises:
+    - 401 Unauthorized: No authentication token provided
+    """
+    user_uuid = UUID(user_id)
+    exported_at = datetime.now(UTC)
+
+    # Set Content-Disposition header for file download
+    timestamp_str = exported_at.strftime("%Y%m%d_%H%M%S")
+    response.headers["Content-Disposition"] = (
+        f'attachment; filename="user_data_export_{timestamp_str}.json"'
+    )
+
+    # Get user profile (exclude hashed_password)
+    user_query = (
+        select(User).where(User.id == user_uuid).options(selectinload(User.tier))
+    )
+    user_result = await db.execute(user_query)
+    user = user_result.scalar_one_or_none()
+
+    if user is None:
+        from fastapi import HTTPException, status
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    # Build user profile dict (exclude hashed_password for security)
+    user_data = {
+        "id": str(user.id),
+        "email": user.email,
+        "display_name": user.display_name,
+        "avatar_url": user.avatar_url,
+        "bio": user.bio,
+        "role": user.role,
+        "points": user.points,
+        "tier_id": str(user.tier_id) if user.tier_id else None,
+        "tier_name": user.tier.name if user.tier else None,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+        "updated_at": user.updated_at.isoformat() if user.updated_at else None,
+    }
+
+    # Get user quests with quest details
+    user_quests_query = (
+        select(UserQuest, Quest)
+        .join(Quest, UserQuest.quest_id == Quest.id)
+        .where(UserQuest.user_id == user_uuid)
+        .options(selectinload(Quest.objectives))
+    )
+    user_quests_result = await db.execute(user_quests_query)
+    user_quests_data = user_quests_result.all()
+
+    quests = []
+    for user_quest, quest in user_quests_data:
+        quest_dict = {
+            "user_quest_id": str(user_quest.user_id) + "_" + str(user_quest.quest_id),
+            "quest_id": str(quest.id),
+            "quest_title": quest.title,
+            "quest_description": quest.description,
+            "quest_points": quest.points,
+            "quest_difficulty": quest.difficulty,
+            "quest_status": quest.status,
+            "user_status": user_quest.status,
+            "accepted_at": (
+                user_quest.accepted_at.isoformat() if user_quest.accepted_at else None
+            ),
+            "deadline": user_quest.deadline.isoformat()
+            if user_quest.deadline
+            else None,
+            "completed_at": (
+                user_quest.completed_at.isoformat() if user_quest.completed_at else None
+            ),
+        }
+        quests.append(quest_dict)
+
+    # Get user objectives with objective details
+    user_objectives_query = (
+        select(UserObjective, Objective)
+        .join(Objective, UserObjective.objective_id == Objective.id)
+        .where(UserObjective.user_id == user_uuid)
+    )
+    user_objectives_result = await db.execute(user_objectives_query)
+    user_objectives_data = user_objectives_result.all()
+
+    objectives = []
+    for user_objective, objective in user_objectives_data:
+        objective_dict = {
+            "user_objective_id": str(user_objective.user_id)
+            + "_"
+            + str(user_objective.objective_id),
+            "objective_id": str(objective.id),
+            "objective_title": objective.title,
+            "objective_description": objective.description,
+            "quest_id": str(objective.quest_id),
+            "status": user_objective.status,
+            "evidence": user_objective.evidence,
+            "submitted_at": (
+                user_objective.submitted_at.isoformat()
+                if user_objective.submitted_at
+                else None
+            ),
+            "reviewed_at": (
+                user_objective.reviewed_at.isoformat()
+                if user_objective.reviewed_at
+                else None
+            ),
+            "feedback": user_objective.feedback,
+        }
+        objectives.append(objective_dict)
+
+    # Get user achievements with achievement details
+    user_achievements_query = (
+        select(UserAchievement, Achievement)
+        .join(Achievement, UserAchievement.achievement_id == Achievement.id)
+        .where(UserAchievement.user_id == user_uuid)
+    )
+    user_achievements_result = await db.execute(user_achievements_query)
+    user_achievements_data = user_achievements_result.all()
+
+    achievements = []
+    for user_achievement, achievement in user_achievements_data:
+        achievement_dict = {
+            "achievement_id": str(achievement.id),
+            "achievement_name": achievement.name,
+            "achievement_description": achievement.description,
+            "badge_id": str(achievement.badge_id) if achievement.badge_id else None,
+            "rarity": achievement.rarity,
+            "unlocked_at": (
+                user_achievement.unlocked_at.isoformat()
+                if user_achievement.unlocked_at
+                else None
+            ),
+        }
+        achievements.append(achievement_dict)
+
+    # Get notifications
+    notifications_query = select(Notification).where(Notification.user_id == user_uuid)
+    notifications_result = await db.execute(notifications_query)
+    notifications_data = notifications_result.scalars().all()
+
+    notifications = []
+    for notification in notifications_data:
+        notification_dict = {
+            "id": str(notification.id),
+            "type": notification.type,
+            "message": notification.message,
+            "read_at": (
+                notification.read_at.isoformat() if notification.read_at else None
+            ),
+            "created_at": (
+                notification.created_at.isoformat() if notification.created_at else None
+            ),
+        }
+        notifications.append(notification_dict)
+
+    # Get privacy settings
+    privacy_query = select(PrivacySettings).where(PrivacySettings.user_id == user_uuid)
+    privacy_result = await db.execute(privacy_query)
+    privacy_settings = privacy_result.scalar_one_or_none()
+
+    privacy_data = None
+    if privacy_settings:
+        privacy_data = {
+            "profile_public": privacy_settings.profile_public,
+            "show_on_leaderboard": privacy_settings.show_on_leaderboard,
+        }
+
+    # Get email preferences
+    email_prefs_query = select(EmailPreferences).where(
+        EmailPreferences.user_id == user_uuid
+    )
+    email_prefs_result = await db.execute(email_prefs_query)
+    email_prefs = email_prefs_result.scalar_one_or_none()
+
+    email_prefs_data = None
+    if email_prefs:
+        email_prefs_data = {
+            "weekly_progress_enabled": email_prefs.weekly_progress_enabled,
+            "per_event_enabled": email_prefs.per_event_enabled,
+        }
+
+    # Get user streak
+    streak_query = select(UserStreak).where(UserStreak.user_id == user_uuid)
+    streak_result = await db.execute(streak_query)
+    streak = streak_result.scalar_one_or_none()
+
+    streak_data = None
+    if streak:
+        streak_data = {
+            "current_streak": streak.current_streak,
+            "longest_streak": streak.longest_streak,
+            "last_activity_date": (
+                streak.last_activity_date.isoformat()
+                if streak.last_activity_date
+                else None
+            ),
+        }
+
+    return UserDataExportResponse(
+        user=user_data,
+        quests=quests,
+        objectives=objectives,
+        achievements=achievements,
+        notifications=notifications,
+        privacy_settings=privacy_data,
+        email_preferences=email_prefs_data,
+        streak=streak_data,
+        exported_at=exported_at,
     )

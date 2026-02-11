@@ -4,16 +4,23 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, hash_password
 from app.db.models import (
+    Achievement,
     Category,
+    EmailPreferences,
+    Notification,
     Objective,
+    PrivacySettings,
     Quest,
     User,
+    UserAchievement,
     UserObjective,
     UserQuest,
+    UserStreak,
 )
 
 
@@ -931,7 +938,6 @@ async def test_submit_evidence_successfully(
     assert data["submitted_at"] is not None
 
     # Verify notification created for GM
-    from sqlalchemy import select
 
     from app.db.models import Notification
 
@@ -1255,7 +1261,6 @@ async def test_submit_evidence_updates_existing_user_objective(
     assert data["evidence"] == "New evidence after rejection"
 
     # Verify only one UserObjective exists (update, not duplicate)
-    from sqlalchemy import select
 
     user_objectives = await db_session.execute(
         select(UserObjective).where(
@@ -1349,7 +1354,6 @@ async def test_submit_evidence_creates_notification_for_all_gms(
     assert response.status_code == 200
 
     # Verify notifications created for both GMs
-    from sqlalchemy import select
 
     from app.db.models import Notification
 
@@ -1372,3 +1376,380 @@ async def test_submit_evidence_creates_notification_for_all_gms(
     gm2_notification = gm2_notifications.scalar_one_or_none()
     assert gm2_notification is not None
     assert gm2_notification.reference_id == objective.id
+
+
+@pytest.mark.asyncio
+async def test_export_user_data_unauthenticated(
+    async_client: AsyncClient,
+) -> None:
+    """Test export endpoint requires authentication."""
+    response = await async_client.get("/api/v1/user/export")
+
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_export_user_data_empty_user(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test export for user with no data returns empty arrays."""
+    # Create minimal user
+    user = User(
+        email="empty@example.com",
+        hashed_password=hash_password("password123"),
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.commit()
+
+    # Request export
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.get(
+        "/api/v1/user/export",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    # Verify Content-Disposition header
+    assert "Content-Disposition" in response.headers
+    assert "attachment" in response.headers["Content-Disposition"]
+    assert "user_data_export_" in response.headers["Content-Disposition"]
+
+    data = response.json()
+
+    # Verify all keys present
+    assert "user" in data
+    assert "quests" in data
+    assert "objectives" in data
+    assert "achievements" in data
+    assert "notifications" in data
+    assert "privacy_settings" in data
+    assert "email_preferences" in data
+    assert "streak" in data
+    assert "exported_at" in data
+
+    # Verify user data (no password)
+    assert data["user"]["id"] == str(user.id)
+    assert data["user"]["email"] == "empty@example.com"
+    assert "hashed_password" not in data["user"]
+
+    # Verify empty arrays (not null)
+    assert data["quests"] == []
+    assert data["objectives"] == []
+    assert data["achievements"] == []
+    assert data["notifications"] == []
+
+    # Verify None for optional settings
+    assert data["privacy_settings"] is None
+    assert data["email_preferences"] is None
+    assert data["streak"] is None
+
+    # Verify timestamp format (ISO 8601)
+    exported_at = datetime.fromisoformat(data["exported_at"].replace("Z", "+00:00"))
+    assert (datetime.now(UTC) - exported_at).total_seconds() < 60
+
+
+@pytest.mark.asyncio
+async def test_export_user_data_complete(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test export includes all user data with quest/objective/achievement details."""
+    # Create user
+    user = User(
+        email="complete@example.com",
+        hashed_password=hash_password("password123"),
+        display_name="Complete User",
+        bio="Test bio",
+        role="user",
+        points=500,
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    # Create privacy settings
+    privacy = PrivacySettings(
+        user_id=user.id,
+        profile_public=False,
+        show_on_leaderboard=True,
+    )
+    db_session.add(privacy)
+
+    # Create email preferences
+    email_prefs = EmailPreferences(
+        user_id=user.id,
+        weekly_progress_enabled=True,
+        per_event_enabled=False,
+    )
+    db_session.add(email_prefs)
+
+    # Create user streak
+    streak = UserStreak(
+        user_id=user.id,
+        current_streak=5,
+        longest_streak=10,
+        last_activity_date=datetime.now(UTC).date(),
+    )
+    db_session.add(streak)
+
+    # Create quest
+    category = Category(name="Test", icon="icon")
+    db_session.add(category)
+    await db_session.flush()
+
+    quest = Quest(
+        title="Export Quest",
+        description="Quest for export test",
+        points=100,
+        difficulty="easy",
+        status="published",
+        category_id=category.id,
+        completion_days=7,
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Create objective
+    objective = Objective(
+        quest_id=quest.id,
+        title="Test Objective",
+        description="Objective description",
+        evidence_required=True,
+        evidence_type="text",
+        order=1,
+    )
+    db_session.add(objective)
+    await db_session.flush()
+
+    # User accepts quest
+    user_quest = UserQuest(
+        user_id=user.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+        deadline=datetime.now(UTC) + timedelta(days=7),
+    )
+    db_session.add(user_quest)
+
+    # User submits objective
+    user_objective = UserObjective(
+        user_id=user.id,
+        objective_id=objective.id,
+        status="submitted",
+        evidence="Test evidence",
+        submitted_at=datetime.now(UTC),
+    )
+    db_session.add(user_objective)
+
+    # Create achievement
+    achievement = Achievement(
+        name="Test Achievement",
+        description="Achievement description",
+        rarity="common",
+    )
+    db_session.add(achievement)
+    await db_session.flush()
+
+    user_achievement = UserAchievement(
+        user_id=user.id,
+        achievement_id=achievement.id,
+        unlocked_at=datetime.now(UTC),
+    )
+    db_session.add(user_achievement)
+
+    # Create notification
+    notification = Notification(
+        user_id=user.id,
+        type="quest_accepted",
+        message="Test notification",
+        read_at=None,
+    )
+    db_session.add(notification)
+
+    await db_session.commit()
+
+    # Request export
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.get(
+        "/api/v1/user/export",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify user data
+    assert data["user"]["email"] == "complete@example.com"
+    assert data["user"]["display_name"] == "Complete User"
+    assert data["user"]["bio"] == "Test bio"
+    assert data["user"]["points"] == 500
+    assert "hashed_password" not in data["user"]
+
+    # Verify quests include quest details
+    assert len(data["quests"]) == 1
+    quest_data = data["quests"][0]
+    assert quest_data["quest_id"] == str(quest.id)
+    assert quest_data["quest_title"] == "Export Quest"
+    assert quest_data["quest_description"] == "Quest for export test"
+    assert quest_data["quest_points"] == 100
+    assert quest_data["quest_difficulty"] == "easy"
+    assert quest_data["user_status"] == "accepted"
+
+    # Verify objectives include objective details
+    assert len(data["objectives"]) == 1
+    obj_data = data["objectives"][0]
+    assert obj_data["objective_id"] == str(objective.id)
+    assert obj_data["objective_title"] == "Test Objective"
+    assert obj_data["objective_description"] == "Objective description"
+    assert obj_data["quest_id"] == str(quest.id)
+    assert obj_data["status"] == "submitted"
+    assert obj_data["evidence"] == "Test evidence"
+
+    # Verify achievements include achievement details
+    assert len(data["achievements"]) == 1
+    ach_data = data["achievements"][0]
+    assert ach_data["achievement_id"] == str(achievement.id)
+    assert ach_data["achievement_name"] == "Test Achievement"
+    assert ach_data["achievement_description"] == "Achievement description"
+    assert ach_data["rarity"] == "common"
+
+    # Verify notifications
+    assert len(data["notifications"]) == 1
+    notif_data = data["notifications"][0]
+    assert notif_data["type"] == "quest_accepted"
+    assert notif_data["message"] == "Test notification"
+    assert notif_data["read_at"] is None
+
+    # Verify privacy settings
+    assert data["privacy_settings"] is not None
+    assert data["privacy_settings"]["profile_public"] is False
+    assert data["privacy_settings"]["show_on_leaderboard"] is True
+
+    # Verify email preferences
+    assert data["email_preferences"] is not None
+    assert data["email_preferences"]["weekly_progress_enabled"] is True
+    assert data["email_preferences"]["per_event_enabled"] is False
+
+    # Verify streak
+    assert data["streak"] is not None
+    assert data["streak"]["current_streak"] == 5
+    assert data["streak"]["longest_streak"] == 10
+
+
+@pytest.mark.asyncio
+async def test_export_user_data_isolation(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test export only returns data for authenticated user (data isolation)."""
+    # Create two users
+    user1 = User(
+        email="user1@example.com",
+        hashed_password=hash_password("password123"),
+        role="user",
+    )
+    user2 = User(
+        email="user2@example.com",
+        hashed_password=hash_password("password123"),
+        role="user",
+    )
+    db_session.add_all([user1, user2])
+    await db_session.flush()
+
+    # Create quest
+    category = Category(name="Test", icon="icon")
+    db_session.add(category)
+    await db_session.flush()
+
+    quest = Quest(
+        title="Shared Quest",
+        points=100,
+        difficulty="easy",
+        status="published",
+        category_id=category.id,
+    )
+    db_session.add(quest)
+    await db_session.flush()
+
+    # Both users accept quest
+    user1_quest = UserQuest(
+        user_id=user1.id,
+        quest_id=quest.id,
+        status="accepted",
+        accepted_at=datetime.now(UTC),
+    )
+    user2_quest = UserQuest(
+        user_id=user2.id,
+        quest_id=quest.id,
+        status="completed",
+        accepted_at=datetime.now(UTC),
+    )
+    db_session.add_all([user1_quest, user2_quest])
+
+    # Create notifications for both users
+    notif1 = Notification(
+        user_id=user1.id,
+        type="test",
+        message="User 1 notification",
+    )
+    notif2 = Notification(
+        user_id=user2.id,
+        type="test",
+        message="User 2 notification",
+    )
+    db_session.add_all([notif1, notif2])
+
+    await db_session.commit()
+
+    # User1 exports data
+    access_token = create_access_token(user_id=str(user1.id))
+    response = await async_client.get(
+        "/api/v1/user/export",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify only user1's data
+    assert data["user"]["id"] == str(user1.id)
+    assert data["user"]["email"] == "user1@example.com"
+
+    # Should have 1 quest (user1's acceptance)
+    assert len(data["quests"]) == 1
+    assert data["quests"][0]["user_status"] == "accepted"
+
+    # Should have 1 notification (user1's)
+    assert len(data["notifications"]) == 1
+    assert data["notifications"][0]["message"] == "User 1 notification"
+
+
+@pytest.mark.asyncio
+async def test_export_user_data_no_password_leak(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Test export never includes hashed_password."""
+    user = User(
+        email="secure@example.com",
+        hashed_password=hash_password("supersecret"),
+        role="user",
+    )
+    db_session.add(user)
+    await db_session.commit()
+
+    access_token = create_access_token(user_id=str(user.id))
+    response = await async_client.get(
+        "/api/v1/user/export",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify password not in response
+    assert "hashed_password" not in data["user"]
+    assert "password" not in data["user"]
+
+    # Verify response as JSON string also doesn't contain password
+    response_text = response.text
+    assert "hashed_password" not in response_text
+    assert hash_password("supersecret") not in response_text
