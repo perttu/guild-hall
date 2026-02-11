@@ -162,7 +162,9 @@ class QuestService:
 
         return quest
 
-    async def accept_quest(self, user_id: str, quest_id: UUID) -> UserQuest:
+    async def accept_quest(
+        self, user_id: str, quest_id: UUID, exclusive_code: str | None = None
+    ) -> UserQuest:
         """
         Accept a quest and create UserQuest record.
 
@@ -170,6 +172,7 @@ class QuestService:
         - Quest must exist and have status='published'
         - acceptance_deadline must not have passed (if set)
         - User must not have already accepted this quest
+        - If quest is exclusive, exclusive_code must match
 
         Creates:
         - UserQuest record with status='accepted', accepted_at=now(), calculated deadline
@@ -178,13 +181,14 @@ class QuestService:
         Args:
             user_id: User ID (UUID string)
             quest_id: Quest UUID
+            exclusive_code: Code for exclusive quests (optional)
 
         Returns:
             UserQuest with related quest data loaded
 
         Raises:
             HTTPException: 404 if quest not found,
-                          400 if quest not published/deadline passed/already accepted
+                          400 if quest not published/deadline passed/already accepted/invalid code
         """
         # Load quest with related data
         query = (
@@ -210,6 +214,19 @@ class QuestService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Quest is not available for acceptance",
             )
+
+        # Validate exclusive code if quest is exclusive
+        if quest.is_exclusive:
+            if not exclusive_code:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="This is an exclusive quest. Please provide the exclusive code.",
+                )
+            if exclusive_code != quest.exclusive_code:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid exclusive code.",
+                )
 
         # Validate acceptance deadline (timezone-aware comparison)
         if quest.acceptance_deadline is not None:

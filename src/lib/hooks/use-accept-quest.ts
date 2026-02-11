@@ -1,11 +1,11 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
-import type { Database } from '@/lib/types/database'
+import apiClient from '@/services/api-client'
+import type { UserQuestResponse } from '@/lib/types/api-quest'
 
 export interface AcceptQuestOptions {
-  onSuccess?: (userQuest: UserQuest) => void
+  onSuccess?: (userQuest: UserQuestResponse) => void
   onError?: (error: Error) => void
 }
 
@@ -14,135 +14,24 @@ export interface AcceptQuestParams {
   exclusiveCode?: string
 }
 
-export type UserQuest = Database['public']['Tables']['user_quests']['Row']
-
 /**
- * Accept a quest by creating a user_quests entry
+ * Accept a quest by calling POST /api/v1/quests/{id}/accept
+ * For exclusive quests, sends the exclusive_code to the backend for validation.
  * @param params - Either a questId string or an AcceptQuestParams object
  */
-async function acceptQuest(params: string | AcceptQuestParams): Promise<UserQuest> {
+async function acceptQuest(params: string | AcceptQuestParams): Promise<UserQuestResponse> {
   const questId = typeof params === 'string' ? params : params.questId
   const exclusiveCode = typeof params === 'string' ? undefined : params.exclusiveCode
-  const supabase = createClient()
 
-  // Get current user
-  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  // Always send request body with exclusive_code for backend validation
+  // Backend will validate the code if the quest is exclusive
+  const { data } = await apiClient.post<UserQuestResponse>(
+    `/quests/${questId}/accept`,
+    { exclusive_code: exclusiveCode }
+  )
 
-  if (authError || !user) {
-    throw new Error('Not authenticated')
-  }
-
-  // Check if quest is exclusive and validate code
-  const { data: quest, error: questError } = await supabase
-    .from('quests')
-    .select('is_exclusive, exclusive_code')
-    .eq('id', questId)
-    .single()
-
-  if (questError || !quest) {
-    throw new Error('Quest not found')
-  }
-
-  // Type assertion for the query result
-  const questData = quest as { is_exclusive: boolean | null; exclusive_code: string | null }
-
-  // Validate exclusive code if quest is exclusive
-  if (questData.is_exclusive) {
-    if (!exclusiveCode) {
-      throw new Error('This is an exclusive quest. Please enter the unlock code.')
-    }
-    if (questData.exclusive_code !== exclusiveCode) {
-      throw new Error('Invalid unlock code. Please check and try again.')
-    }
-  }
-
-  // Check prerequisites using the database function
-  // Use type assertion since these functions may not be in generated types yet
-  try {
-    const { data: canAccept, error: prereqError } = await (supabase.rpc as CallableFunction)(
-      'can_accept_quest',
-      { p_user_id: user.id, p_quest_id: questId }
-    )
-
-    if (prereqError) {
-      // Function doesn't exist yet - skip prerequisite check
-      console.warn('Prerequisite check skipped:', prereqError.message)
-    } else if (canAccept === false) {
-      // Get the incomplete prerequisites for a better error message
-      const { data: incomplete } = await (supabase.rpc as CallableFunction)(
-        'get_incomplete_prerequisites',
-        { p_user_id: user.id, p_quest_id: questId }
-      )
-
-      if (incomplete && Array.isArray(incomplete) && incomplete.length > 0) {
-        const prereqTitles = incomplete.map((p: { prerequisite_title: string }) => p.prerequisite_title).join(', ')
-        throw new Error(`You must complete these quests first: ${prereqTitles}`)
-      }
-      throw new Error('You must complete the prerequisite quests first.')
-    }
-  } catch (err) {
-    // If it's our thrown error, rethrow it
-    if (err instanceof Error && err.message.includes('complete')) {
-      throw err
-    }
-    // Otherwise, function doesn't exist yet - skip prerequisite check
-    console.warn('Prerequisite check skipped:', err)
-  }
-
-  // Check if user already has this quest (might be abandoned/expired)
-  const { data: existingQuest } = await (supabase
-    .from('user_quests') as ReturnType<typeof supabase.from>)
-    .select('id, status')
-    .eq('user_id', user.id)
-    .eq('quest_id', questId)
-    .single()
-
-  const existing = existingQuest as { id: string; status: string } | null
-
-  if (existing) {
-    // If quest was abandoned or expired, re-accept it
-    if (existing.status === 'abandoned' || existing.status === 'expired') {
-      const { data: updatedQuest, error: updateError } = await (supabase
-        .from('user_quests') as ReturnType<typeof supabase.from>)
-        .update({
-          status: 'accepted',
-          accepted_at: new Date().toISOString(),
-          abandoned_at: null,
-          started_at: null,
-          completed_at: null,
-        } as Record<string, unknown>)
-        .eq('id', existing.id)
-        .select()
-        .single()
-
-      if (updateError || !updatedQuest) {
-        throw new Error(updateError?.message || 'Failed to re-accept quest')
-      }
-
-      return updatedQuest as UserQuest
-    }
-
-    // Quest is already active
-    throw new Error('You have already accepted this quest')
-  }
-
-  // Insert new user_quest with 'accepted' status
-  const { data: userQuest, error: insertError } = await (supabase
-    .from('user_quests') as ReturnType<typeof supabase.from>)
-    .insert({
-      user_id: user.id,
-      quest_id: questId,
-      status: 'accepted',
-      accepted_at: new Date().toISOString(),
-    } as Record<string, unknown>)
-    .select()
-    .single()
-
-  if (insertError || !userQuest) {
-    throw new Error(insertError?.message || 'Failed to accept quest')
-  }
-
-  return userQuest as UserQuest
+  // Backend now returns the real user_quests.id for compatibility with Supabase flows
+  return data
 }
 
 /**

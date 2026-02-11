@@ -547,11 +547,17 @@
       "kind": "story",
       "title": "Replace Quest Hooks with API Calls",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-043"
-      }
+      },
+      "blockedBy": [
+        "FIX-REVIEW-1770817090-13579"
+      ],
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error:                     status_code=status.HTTP_403_FORBIDDEN,",
+      "reviewSkippedAt": "2026-02-11T13:45:35Z"
     },
     {
       "id": "US-044",
@@ -807,6 +813,104 @@
       },
       "createdAt": "2026-02-11T12:39:17Z",
       "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770814591-30881",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Selecting a difficulty now breaks quest loading: the UI send...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "Selecting a difficulty now breaks quest loading: the UI sends `QuestDifficulty` values (`'Apprentice' | 'Journeyman' | …`) to `/api/v1/quests` (see src/app/(dashboard)/quests/page.tsx:26 and src/components/quests/difficulty-filter.tsx:8-64), but src/lib/hooks/use-quests.ts:10-34 blindly forwards that string as the `difficulty` query param. The API only accepts `'easy' | 'medium' | 'hard'`, so every filtered request returns 422 and the page shows the error state instead of filtered data. Use the existing `mapDifficultyToApi`/`mapDifficultyFromApi` helpers to translate values going to and coming from the API."
+      },
+      "createdAt": "2026-02-11T12:56:31Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770814591-12180",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Exclusive quests have lost their protection. The modal still...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "Exclusive quests have lost their protection. The modal still collects an `exclusiveCode` and passes it to the accept mutation (src/components/quests/accept-quest-modal.tsx:60-66), but the new mutation in src/lib/hooks/use-accept-quest.ts:21-30 ignores that field and calls POST /api/v1/quests/{id}/accept with no payload. Because the backend endpoint doesn’t validate unlock codes, any user can now accept an exclusive quest by entering any text, defeating the gate. The hook must forward the code and ensure the backend enforces it before accepting the quest."
+      },
+      "createdAt": "2026-02-11T12:56:31Z",
+      "attempts": 0
+    },
+    {
+      "id": "FIX-REVIEW-1770815284-1434",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Exclusive quests remain unprotected: `acceptQuest` (src/lib/...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "Exclusive quests remain unprotected: `acceptQuest` (src/lib/hooks/use-accept-quest.ts:17-52) never includes the provided `exclusiveCode` when calling `POST /quests/{id}/accept`, so the backend still cannot enforce the code. Any user can bypass the modal and hit the endpoint directly to accept an exclusive quest without the code. The mutation must send the code to the server and rely on the backend for validation."
+      },
+      "createdAt": "2026-02-11T13:08:04Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770815905-32077",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: `useAcceptQuest` and `useUserQuests` now overwrite...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "CRITICAL: `useAcceptQuest` and `useUserQuests` now overwrite the user-quest id with a synthetic `${user_id}_${quest_id}` string (src/lib/hooks/use-accept-quest.ts:35-38, src/lib/hooks/use-user-quests.ts:31-35), but the rest of the app still expects the real `user_quests.id` from Supabase. All downstream flows that key off that id (quest progress/evidence via `useUserObjectives` querying `.eq('user_quest_id', userQuestId)` in src/lib/hooks/use-user-objectives.ts:29-50, abandoning quests in src/lib/hooks/use-abandon-quest.ts:14-55, requesting extensions in src/lib/hooks/use-request-extension.ts:22-61, etc.) now receive an id that does not exist in the database, so objectives never load and abandon/extension mutations always fail with “Quest not found”. Until the rest of the stack is moved to the API, the real `user_quests.id` must be preserved (or that id must be included in the API response) so that existing Supabase-powered flows keep working."
+      },
+      "createdAt": "2026-02-11T13:18:25Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770816355-11910",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL AUTHORIZATION BYPASS: useAcceptQuest accepts exclus...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "CRITICAL AUTHORIZATION BYPASS: useAcceptQuest accepts exclusiveCode parameter but never sends it to the backend (src/lib/hooks/use-accept-quest.ts:21-30). Users can accept exclusive quests without valid codes by bypassing the UI validation. Fix: Include exclusiveCode in POST body: apiClient.post(`/quests/${questId}/accept`, { exclusive_code: exclusiveCode })"
+      },
+      "createdAt": "2026-02-11T13:25:55Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770817090-83",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL AUTHORIZATION BYPASS: `POST /api/v1/quests/{quest_i...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "CRITICAL AUTHORIZATION BYPASS: `POST /api/v1/quests/{quest_id}/accept` never accepts or validates the `exclusive_code`, even though the frontend now sends it. The endpoint signature at `code/backend/src/app/api/v1/endpoints/quests.py:172-225` only takes the path id and user context, and the underlying service (`code/backend/src/app/services/quest.py:165-234`) never looks at `Quest.is_exclusive` or compares codes. The OpenAPI document even states the frontend handles this (`docs/api/openapi.json:346`), which means any authenticated caller can bypass the modal and accept an exclusive quest by hitting the API directly. The backend must take `exclusive_code` as part of the request body and enforce it before creating the `user_quests` row."
+      },
+      "createdAt": "2026-02-11T13:38:10Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770817090-13579",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL FEATURE REGRESSION: The new API responses for user ...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "CRITICAL FEATURE REGRESSION: The new API responses for user quests dropped the extension metadata that the UI depends on. `MyQuestResponse`/`UserQuestResponse` in `code/backend/src/app/schemas/quest.py:95-134` only expose `deadline` and omit `extended_deadline`, `extension_requested`, and `extension_granted`, yet the frontend still relies on those fields after the migration (`src/lib/types/api-quest.ts:122-154`, `src/lib/hooks/use-user-quests.ts:20-35`, `src/components/my-quests/quest-progress-card.tsx:29-100`, `src/app/(dashboard)/my-quests/[id]/page.tsx:109-305`). As a result, after moving to the API, users can no longer see whether an extension was requested/granted, the dashboard never shows the “Extension Requested/Granted” badges, and the “Request Extension” button never disables even after a request has been filed. The API must include the extension fields (and `extended_deadline`) so the UI retains feature parity."
+      },
+      "createdAt": "2026-02-11T13:38:10Z",
+      "attempts": 0
     }
   ],
   "metrics": {

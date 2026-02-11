@@ -1,27 +1,10 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
-import type { Database } from '@/lib/types/database'
+import apiClient from '@/services/api-client'
+import type { MyQuestResponse } from '@/lib/types/api-quest'
 
-type UserQuestRow = Database['public']['Tables']['user_quests']['Row']
-type QuestRow = Database['public']['Tables']['quests']['Row']
-type UserQuestStatus = UserQuestRow['status']
-
-export interface UserQuestWithQuest extends UserQuestRow {
-  quest: Pick<QuestRow, 'id' | 'title' | 'description' | 'points' | 'status' | 'completion_days' | 'category_id' | 'badge_url'> & {
-    requires_final_approval?: boolean
-  } | null
-  objectivesCount?: number
-  completedObjectivesCount?: number
-}
-
-// Type for joined query result
-type UserQuestQueryResult = UserQuestRow & {
-  quests: Pick<QuestRow, 'id' | 'title' | 'description' | 'points' | 'status' | 'completion_days' | 'category_id' | 'badge_url'> & {
-    requires_final_approval?: boolean
-  } | null
-}
+export type UserQuestStatus = 'accepted' | 'in_progress' | 'completed' | 'abandoned' | 'ready_to_claim' | 'awaiting_final_approval' | 'expired'
 
 export interface UseUserQuestsOptions {
   status?: UserQuestStatus | UserQuestStatus[]
@@ -29,56 +12,27 @@ export interface UseUserQuestsOptions {
 }
 
 /**
- * Fetch user's accepted quests with optional status filter
+ * Fetch user's quests from backend API
  */
 async function fetchUserQuests(
-  userId: string,
   status?: UserQuestStatus | UserQuestStatus[]
-): Promise<UserQuestWithQuest[]> {
-  const supabase = createClient()
+): Promise<MyQuestResponse[]> {
+  const params: Record<string, string> = {}
 
-  let query = supabase
-    .from('user_quests')
-    .select(`
-      *,
-      quests (
-        id,
-        title,
-        description,
-        points,
-        status,
-        completion_days,
-        category_id,
-        badge_url,
-        requires_final_approval
-      )
-    `)
-    .eq('user_id', userId)
-    .order('accepted_at', { ascending: false })
-
-  // Apply status filter if provided
   if (status) {
-    if (Array.isArray(status)) {
-      query = query.in('status', status)
-    } else {
-      query = query.eq('status', status)
-    }
+    // Backend API accepts single status value, not array
+    // If array provided, use the first one (or modify backend to support array)
+    params.status = Array.isArray(status) ? status[0] : status
   }
 
-  const { data: rawData, error } = await query
+  const { data } = await apiClient.get<MyQuestResponse[]>('/user/quests', { params })
 
-  if (error) {
-    throw error
-  }
-
-  const data = (rawData || []) as unknown as UserQuestQueryResult[]
-
-  // Transform the data to match our interface
-  return data.map((item) => ({
-    ...item,
-    quest: item.quests,
-    quests: undefined,
-  })) as UserQuestWithQuest[]
+  // Add compatibility aliases (backend now returns real user_quests.id)
+  return data.map(quest => ({
+    ...quest,
+    objectivesCount: quest.objectives_total,
+    completedObjectivesCount: quest.objectives_completed,
+  }))
 }
 
 /**
@@ -89,22 +43,14 @@ export function useUserQuests(options: UseUserQuestsOptions = {}) {
 
   return useQuery({
     queryKey: ['userQuests', status],
-    queryFn: async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-
-      if (!user) {
-        return undefined
-      }
-
-      return fetchUserQuests(user.id, status)
-    },
+    queryFn: () => fetchUserQuests(status),
     enabled,
   })
 }
 
 /**
  * Calculate progress percentage for a user quest
+ * Note: Backend now provides completion_percentage directly
  */
 export function calculateQuestProgress(
   completedObjectives: number,
@@ -134,3 +80,6 @@ export function getUserQuestStatusInfo(status: UserQuestStatus): {
 
   return statusMap[status] || { label: status, color: 'bg-gray-500', variant: 'outline' }
 }
+
+// Type alias for compatibility with existing code
+export type UserQuestWithQuest = MyQuestResponse

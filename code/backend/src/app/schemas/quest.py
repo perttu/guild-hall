@@ -6,6 +6,19 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 
+class AcceptQuestRequest(BaseModel):
+    """Request schema for accepting a quest."""
+
+    exclusive_code: str | None = Field(
+        None, description="Code required for exclusive quests"
+    )
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
 class CategoryResponse(BaseModel):
     """Category response schema for quest listings."""
 
@@ -95,6 +108,7 @@ class QuestDetailResponse(BaseModel):
 class UserQuestResponse(BaseModel):
     """UserQuest response schema for quest acceptance."""
 
+    id: UUID = Field(..., description="UserQuest ID (database primary key)")
     user_id: UUID = Field(..., description="User UUID")
     quest_id: UUID = Field(..., description="Quest UUID")
     status: str = Field(
@@ -103,6 +117,15 @@ class UserQuestResponse(BaseModel):
     )
     accepted_at: datetime = Field(..., description="Timestamp when quest was accepted")
     deadline: datetime = Field(..., description="Calculated completion deadline")
+    extended_deadline: datetime | None = Field(
+        None, description="Extended deadline if granted"
+    )
+    extension_requested: bool = Field(
+        False, description="Whether extension has been requested"
+    )
+    extension_granted: bool | None = Field(
+        None, description="Whether extension was granted (null=pending)"
+    )
     quest: QuestDetailResponse = Field(..., description="Full quest details")
 
     class Config:
@@ -114,6 +137,7 @@ class UserQuestResponse(BaseModel):
 class MyQuestResponse(BaseModel):
     """Response schema for user's accepted quests with progress tracking."""
 
+    id: UUID = Field(..., description="UserQuest ID (database primary key)")
     user_id: UUID = Field(..., description="User UUID")
     quest_id: UUID = Field(..., description="Quest UUID")
     status: str = Field(
@@ -123,6 +147,15 @@ class MyQuestResponse(BaseModel):
     accepted_at: datetime = Field(..., description="Timestamp when quest was accepted")
     deadline: datetime | None = Field(
         None, description="Calculated completion deadline"
+    )
+    extended_deadline: datetime | None = Field(
+        None, description="Extended deadline if granted"
+    )
+    extension_requested: bool = Field(
+        False, description="Whether extension has been requested"
+    )
+    extension_granted: bool | None = Field(
+        None, description="Whether extension was granted (null=pending)"
     )
     quest: QuestDetailResponse = Field(..., description="Full quest details")
     objectives_completed: int = Field(..., description="Number of approved objectives")

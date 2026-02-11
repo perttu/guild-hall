@@ -299,11 +299,15 @@ async def get_my_quests(
 
         # Build my quest response
         my_quest = MyQuestResponse(
+            id=user_quest.id,
             user_id=user_quest.user_id,
             quest_id=user_quest.quest_id,
             status=user_quest.status,
             accepted_at=user_quest.accepted_at,
             deadline=user_quest.deadline,
+            extended_deadline=user_quest.extended_deadline,
+            extension_requested=user_quest.extension_requested,
+            extension_granted=user_quest.extension_granted,
             quest=quest_detail,
             objectives_completed=objectives_completed,
             objectives_total=objectives_total,

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user, get_current_user_optional, get_db
 from app.schemas.quest import (
+    AcceptQuestRequest,
     AchievementResponse,
     QuestCompletionResponse,
     QuestDetailResponse,
@@ -171,6 +172,7 @@ async def get_quest_detail(
 )
 async def accept_quest(
     quest_id: UUID,
+    request: AcceptQuestRequest,
     db: AsyncSession = Depends(get_db),
     user_id: str = Depends(get_current_user),
 ) -> UserQuestResponse:
@@ -181,6 +183,7 @@ async def accept_quest(
     - Quest must exist and have status='published'
     - acceptance_deadline must not have passed (if set)
     - User must not have already accepted this quest
+    - If quest is exclusive, exclusive_code must match
 
     Creates:
     - UserQuest record with status='accepted', accepted_at=now(), calculated deadline
@@ -191,10 +194,10 @@ async def accept_quest(
 
     Raises:
     - 404 Not Found: Quest does not exist
-    - 400 Bad Request: Quest not published, deadline passed, or already accepted
+    - 400 Bad Request: Quest not published, deadline passed, already accepted, or invalid code
     """
     service = QuestService(db)
-    user_quest = await service.accept_quest(user_id, quest_id)
+    user_quest = await service.accept_quest(user_id, quest_id, request.exclusive_code)
 
     # Load quest with related data for response
     quest = await service.get_quest_by_id(quest_id, user_id)
@@ -221,11 +224,15 @@ async def accept_quest(
     assert user_quest.deadline is not None, "Deadline should be set by accept_quest"
 
     return UserQuestResponse(
+        id=user_quest.id,
         user_id=user_quest.user_id,
         quest_id=user_quest.quest_id,
         status=user_quest.status,
         accepted_at=user_quest.accepted_at,
         deadline=user_quest.deadline,
+        extended_deadline=user_quest.extended_deadline,
+        extension_requested=user_quest.extension_requested,
+        extension_granted=user_quest.extension_granted,
         quest=quest_detail,
     )
 
@@ -300,6 +307,7 @@ async def complete_quest(
     assert user_quest.deadline is not None
 
     user_quest_response = UserQuestResponse(
+        id=user_quest.id,
         user_id=user_quest.user_id,
         quest_id=user_quest.quest_id,
         status=user_quest.status,

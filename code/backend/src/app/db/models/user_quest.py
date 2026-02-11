@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -73,6 +73,23 @@ class UserQuest(Base):
         nullable=True,
     )
     deadline: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # Extension fields
+    extension_requested: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+    extension_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    extension_granted: Mapped[bool | None] = mapped_column(
+        Boolean,
+        nullable=True,
+    )
+    extended_deadline: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
     )

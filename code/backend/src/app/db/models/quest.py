@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -69,6 +69,12 @@ class Quest(Base, UUIDMixin, TimestampMixin):
     # Deadlines
     acceptance_deadline: Mapped[datetime | None] = mapped_column(nullable=True)
     completion_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # Exclusive quest fields
+    is_exclusive: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+    exclusive_code: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Relationships
     category: Mapped["Category | None"] = relationship(
