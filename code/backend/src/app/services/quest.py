@@ -18,6 +18,7 @@ from app.db.models import (
     UserQuest,
 )
 from app.services.achievement import AchievementService
+from app.services.gamification import GamificationService
 from app.services.objective import ObjectiveService
 
 
@@ -372,14 +373,15 @@ class QuestService:
         user_quest.status = "completed"
         user_quest.completed_at = datetime.now(UTC)
 
-        # Award points to user atomically using SQL UPDATE
-        # This prevents race conditions from double-awarding points
-        await self.db.execute(
-            select(User).where(User.id == user_uuid).with_for_update()  # Lock the row
+        # Award points to user via GamificationService
+        # This service handles atomic updates and prevents race conditions
+        gamification_service = GamificationService(self.db)
+        await gamification_service.award_points(
+            user_id=user_uuid,
+            amount=quest.points,
+            reason=f"Quest completed: {quest.title}",
+            reference_id=quest_id,
         )
-        user_result = await self.db.execute(select(User).where(User.id == user_uuid))
-        user = user_result.scalar_one()
-        user.points += quest.points
 
         # Create completion notification
         notification = Notification(

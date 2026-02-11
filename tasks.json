@@ -252,7 +252,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-020"
+        "storyId": "US-020",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -260,8 +262,8 @@
       "kind": "story",
       "title": "Points Calculation Service",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-021"
       }
