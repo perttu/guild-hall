@@ -1,8 +1,9 @@
 """Notification service for managing user notifications."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.notification import Notification
@@ -60,3 +61,72 @@ class NotificationService:
         unread_count = unread_result.scalar_one()
 
         return notifications, unread_count
+
+    async def mark_as_read(
+        self, notification_id: UUID, user_id: str
+    ) -> Notification | None:
+        """
+        Mark a specific notification as read.
+
+        Args:
+            notification_id: Notification UUID to mark as read
+            user_id: User UUID string (for authorization check)
+
+        Returns:
+            Updated Notification object if found and authorized, None otherwise
+
+        Security:
+            Only marks notification as read if it belongs to the specified user_id
+        """
+        user_uuid = UUID(user_id)
+
+        # Fetch notification with ownership check
+        query = select(Notification).where(
+            Notification.id == notification_id,
+            Notification.user_id == user_uuid,
+        )
+        result = await self.db.execute(query)
+        notification = result.scalar_one_or_none()
+
+        if notification is None:
+            return None
+
+        # Update read_at timestamp
+        notification.read_at = datetime.now(UTC)
+        await self.db.commit()
+        await self.db.refresh(notification)
+
+        return notification
+
+    async def mark_all_as_read(self, user_id: str) -> int:
+        """
+        Mark all unread notifications as read for a user.
+
+        Args:
+            user_id: User UUID string
+
+        Returns:
+            Count of notifications marked as read
+
+        Security:
+            Only marks notifications belonging to the specified user_id
+        """
+        user_uuid = UUID(user_id)
+
+        # Update all unread notifications for this user
+        stmt = (
+            update(Notification)
+            .where(
+                Notification.user_id == user_uuid,
+                Notification.read_at.is_(None),
+            )
+            .values(read_at=datetime.now(UTC))
+        )
+
+        result = await self.db.execute(stmt)
+        await self.db.commit()
+
+        # Return count of updated rows
+        # rowcount returns the number of rows matched by UPDATE
+        count = result.rowcount if result.rowcount else 0  # type: ignore[attr-defined]
+        return int(count)

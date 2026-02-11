@@ -46,3 +46,9 @@ class NotificationListResponse(BaseModel):
         ..., description="List of notifications"
     )
     unread_count: int = Field(..., description="Count of unread notifications")
+
+
+class MarkAllReadResponse(BaseModel):
+    """Response schema for mark-all-as-read endpoint."""
+
+    count: int = Field(..., description="Count of notifications marked as read")
