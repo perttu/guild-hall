@@ -112,7 +112,9 @@
       "status": "done",
       "attempts": 1,
       "context": {
-        "storyId": "US-009"
+        "storyId": "US-009",
+        "noopFixCount": 0,
+        "reviewFailures": []
       }
     },
     {
@@ -120,8 +122,8 @@
       "kind": "story",
       "title": "Database Seeding (Demo Accounts)",
       "tier": 2,
-      "status": "pending",
-      "attempts": 0,
+      "status": "in_progress",
+      "attempts": 1,
       "context": {
         "storyId": "US-010"
       }

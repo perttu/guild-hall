@@ -1579,3 +1579,50 @@ All acceptance criteria already met by existing implementation from previous att
 Status: DONE
 Completed and merged
 ---
+
+## 2026-02-11 09:35 - US-009
+Status: DONE
+Completed and merged
+---
+
+## Socratic Analysis: US-010
+
+Preconditions:
+- PostgreSQL database accessible (local or remote via DATABASE_URL env var)
+- Alembic migrations applied (tables users, categories, quests, objectives, achievements exist)
+- SQLAlchemy AsyncEngine and async_sessionmaker configured
+- Password hashing utility (hash_password from app.core.security) available
+- Python asyncio runtime for async main() execution
+
+False-green risks:
+1. Passwords stored as plaintext (hash_password not called) - seeds complete but login fails with bcrypt verification error
+2. Foreign key violations silently ignored - categories/quests created but relationships broken, queries return None
+3. Duplicate email/name constraints violated - script crashes on second run instead of being idempotent (upsert missing)
+4. Role field missing on User model - users created but role='admin' fails silently, all users default to 'user' role
+5. Objectives created without dependencies - dependency chains not tested, depend_on_id always None despite AC requirement
+
+Required proofs:
+- python -m app.db.seeds.run_seeds completes without errors
+- Second run (idempotent check) completes without IntegrityError
+- POST /api/v1/auth/login with user1@example.com/password123 returns 200 + JWT token
+- Database query shows 4 users with correct roles (admin, gm, user, user)
+- Database query shows 5+ categories, 10+ quests with category_id set, 30+ objectives with some depend_on_id not null
+- Database query shows 10+ achievements with criteria JSONB column populated
+
+Negative behavior:
+- If seeds not run: login returns 401 (user not found)
+- If passwords plaintext: login returns 401 (bcrypt verification fails)
+- If foreign keys null: quest.category returns None, objectives array empty
+- If not idempotent: second run crashes with "duplicate key value violates unique constraint"
+- If role missing: admin@example.com cannot access /api/v1/admin/* endpoints (403 unauthorized)
+
+Contracts:
+- User model: email (unique), hashed_password, display_name, points, role (if exists)
+- Quest model: title, description, category_id (FK to categories), points, difficulty, status
+- Objective model: quest_id (FK), title, order, depends_on_id (FK self-ref), evidence_type
+- Category model: name (unique), icon
+- Achievement model: name (unique), criteria (JSONB), points, rarity
+- hash_password(plain) -> bcrypt hash ($2b$ prefix)
+- DATABASE_URL env var or config default points to accessible PostgreSQL
+
+---

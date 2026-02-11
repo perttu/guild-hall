@@ -24,6 +24,11 @@ class User(Base, UUIDMixin, TimestampMixin):
     display_name: Mapped[str | None] = mapped_column(String, nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String, nullable=True)
 
+    # Role-based access control
+    role: Mapped[str] = mapped_column(
+        String, default="user", server_default="user", nullable=False
+    )
+
     # Gamification
     points: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False
@@ -45,4 +50,4 @@ class User(Base, UUIDMixin, TimestampMixin):
 
     def __repr__(self) -> str:
         """String representation."""
-        return f"<User(id={self.id}, email={self.email}, points={self.points})>"
+        return f"<User(id={self.id}, email={self.email}, role={self.role}, points={self.points})>"
