@@ -49,7 +49,15 @@ class User(Base, UUIDMixin, TimestampMixin):
     # Relationships
     tier: Mapped["SkillTier | None"] = relationship("SkillTier", back_populates="users")
     user_objectives: Mapped[list["UserObjective"]] = relationship(
-        "UserObjective", back_populates="user", cascade="all, delete-orphan"
+        "UserObjective",
+        foreign_keys="[UserObjective.user_id]",
+        back_populates="user",
+        cascade="all, delete-orphan"
+    )
+    reviewed_objectives: Mapped[list["UserObjective"]] = relationship(
+        "UserObjective",
+        foreign_keys="[UserObjective.reviewer_id]",
+        back_populates="reviewer"
     )
     user_achievements: Mapped[list["UserAchievement"]] = relationship(
         "UserAchievement", back_populates="user", cascade="all, delete-orphan"

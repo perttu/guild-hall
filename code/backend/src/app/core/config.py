@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     log_format: str = Field(default="json")
 
     # Redis Configuration
-    redis_host: str = Field(default="localhost")
+    redis_host: str = Field(default="redis")
     redis_port: int = Field(default=6379)
     redis_db: int = Field(default=0)
     redis_password: str | None = Field(default=None)

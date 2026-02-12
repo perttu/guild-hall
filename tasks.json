@@ -11,7 +11,8 @@
         "storyId": "US-001",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-002",
@@ -24,7 +25,8 @@
         "storyId": "US-002",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-003",
@@ -37,7 +39,8 @@
         "storyId": "US-003",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-004",
@@ -50,7 +53,8 @@
         "storyId": "US-004",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-005",
@@ -63,7 +67,8 @@
         "storyId": "US-005",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-006",
@@ -76,7 +81,8 @@
         "storyId": "US-006",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-007",
@@ -89,7 +95,8 @@
         "storyId": "US-007",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-008",
@@ -102,7 +109,8 @@
         "storyId": "US-008",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-009",
@@ -115,7 +123,8 @@
         "storyId": "US-009",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-010",
@@ -128,7 +137,8 @@
         "storyId": "US-010",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-011",
@@ -142,7 +152,8 @@
       },
       "needsReview": true,
       "reviewSkippedReason": "codex: Auth error: **Description:** Implement authentication endpoints for user registration, login, and token refresh with Pydantic validation schemas. Include email/password validation, rate limiting, and proper error handling for common auth failures.",
-      "reviewSkippedAt": "2026-02-11T18:13:27Z"
+      "reviewSkippedAt": "2026-02-11T18:13:27Z",
+      "priority": 2
     },
     {
       "id": "US-012",
@@ -150,10 +161,11 @@
       "title": "Quest List Endpoint (Browse Quests)",
       "tier": 2,
       "status": "pending",
-      "attempts": 2,
+      "attempts": 3,
       "context": {
         "storyId": "US-012"
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-013",
@@ -164,7 +176,8 @@
       "attempts": 2,
       "context": {
         "storyId": "US-013"
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-014",
@@ -177,7 +190,8 @@
         "storyId": "US-014",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-015",
@@ -190,7 +204,8 @@
         "storyId": "US-015",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-016",
@@ -203,7 +218,8 @@
         "storyId": "US-016",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-017",
@@ -216,7 +232,8 @@
         "storyId": "US-017",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-018",
@@ -229,7 +246,8 @@
         "storyId": "US-018",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-019",
@@ -242,7 +260,8 @@
         "storyId": "US-019",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-020",
@@ -255,7 +274,8 @@
         "storyId": "US-020",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-021",
@@ -268,7 +288,8 @@
         "storyId": "US-021",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-022",
@@ -281,7 +302,8 @@
         "storyId": "US-022",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-023",
@@ -294,7 +316,8 @@
         "storyId": "US-023",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-024",
@@ -307,7 +330,8 @@
         "storyId": "US-024",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-025",
@@ -320,7 +344,8 @@
         "storyId": "US-025",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-026",
@@ -333,7 +358,8 @@
         "storyId": "US-026",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-027",
@@ -346,7 +372,8 @@
         "storyId": "US-027",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-028",
@@ -359,7 +386,8 @@
         "storyId": "US-028",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-029",
@@ -372,7 +400,8 @@
         "storyId": "US-029",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-030",
@@ -385,7 +414,8 @@
         "storyId": "US-030",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-031",
@@ -398,7 +428,8 @@
         "storyId": "US-031",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-032",
@@ -411,7 +442,8 @@
         "storyId": "US-032",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-033",
@@ -424,7 +456,8 @@
         "storyId": "US-033",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-034",
@@ -437,7 +470,8 @@
         "storyId": "US-034",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-035",
@@ -448,7 +482,8 @@
       "attempts": 1,
       "context": {
         "storyId": "US-035"
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-036",
@@ -461,7 +496,8 @@
         "storyId": "US-036",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-037",
@@ -474,7 +510,8 @@
         "storyId": "US-037",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-038",
@@ -487,7 +524,8 @@
         "storyId": "US-038",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-039",
@@ -500,7 +538,8 @@
         "storyId": "US-039",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-040",
@@ -513,7 +552,8 @@
         "storyId": "US-040",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-041",
@@ -527,7 +567,8 @@
       },
       "needsReview": true,
       "reviewSkippedReason": "codex: Auth error: **Description:** Create centralized API client for frontend using axios with automatic token injection, response interceptors for auth errors, and consistent error handling.",
-      "reviewSkippedAt": "2026-02-11T12:25:09Z"
+      "reviewSkippedAt": "2026-02-11T12:25:09Z",
+      "priority": 2
     },
     {
       "id": "US-042",
@@ -540,7 +581,8 @@
         "storyId": "US-042",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-043",
@@ -553,7 +595,8 @@
         "storyId": "US-043",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-044",
@@ -566,7 +609,8 @@
         "storyId": "US-044",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-045",
@@ -579,7 +623,8 @@
         "storyId": "US-045",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-046",
@@ -592,7 +637,8 @@
         "storyId": "US-046",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "US-047",
@@ -605,12 +651,13 @@
         "storyId": "US-047",
         "noopFixCount": 0,
         "reviewFailures": []
-      }
+      },
+      "priority": 2
     },
     {
       "id": "FIX-REVIEW-1770761949-22455",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: docker-compose.dev.yml:1 – Story US-002 requires a Redis ser...",
       "context": {
@@ -624,7 +671,7 @@
     {
       "id": "FIX-REVIEW-1770761949-3489",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: docker-compose.dev.yml:1 – Acceptance criteria also call for...",
       "context": {
@@ -638,7 +685,7 @@
     {
       "id": "FIX-REVIEW-1770762800-4954",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: UserQuest must have a composite primary key on (user_id, que...",
       "context": {
@@ -652,7 +699,7 @@
     {
       "id": "FIX-REVIEW-1770762800-13810",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: Quest.category_id is required to be a foreign key but is cre...",
       "context": {
@@ -666,7 +713,7 @@
     {
       "id": "FIX-REVIEW-1770763591-18791",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL: The new ORM models only declare foreign-key column...",
       "context": {
@@ -680,7 +727,7 @@
     {
       "id": "FIX-REVIEW-1770796962-27734",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: code/backend/src/app/api/v1/endpoints/quests.py:307 – The ne...",
       "context": {
@@ -694,7 +741,7 @@
     {
       "id": "FIX-REVIEW-1770803933-1492",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL (code/backend/src/app/services/quest.py:613): `crea...",
       "context": {
@@ -708,7 +755,7 @@
     {
       "id": "FIX-REVIEW-1770805102-22961",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: Updating a quest’s category returns stale data. `QuestServic...",
       "context": {
@@ -722,7 +769,7 @@
     {
       "id": "FIX-REVIEW-1770806567-6306",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL: The story explicitly requires storing the reviewin...",
       "context": {
@@ -736,7 +783,7 @@
     {
       "id": "FIX-REVIEW-1770807757-26371",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL: Acceptance criteria require `POST /api/v1/gm/quest...",
       "context": {
@@ -750,7 +797,7 @@
     {
       "id": "FIX-REVIEW-1770808285-9604",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL: The new extend endpoint/service now look up quests...",
       "context": {
@@ -765,7 +812,7 @@
     {
       "id": "FIX-REVIEW-1770810235-12511",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: Newly registered users never get a `privacy_settings` row, s...",
       "context": {
@@ -779,7 +826,7 @@
     {
       "id": "FIX-REVIEW-1770813057-19476",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: src/contexts/auth-context.tsx:38-45 clears the user/session ...",
       "context": {
@@ -793,7 +840,7 @@
     {
       "id": "FIX-REVIEW-1770813327-19603",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL: `src/lib/auth/jwt-utils.ts:22` decodes JWT payload...",
       "context": {
@@ -807,7 +854,7 @@
     {
       "id": "FIX-REVIEW-1770813557-18565",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL: `src/components/layout/header.tsx:42-45` and `src/...",
       "context": {
@@ -821,7 +868,7 @@
     {
       "id": "FIX-REVIEW-1770814591-30881",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: Selecting a difficulty now breaks quest loading: the UI send...",
       "context": {
@@ -835,7 +882,7 @@
     {
       "id": "FIX-REVIEW-1770814591-12180",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: Exclusive quests have lost their protection. The modal still...",
       "context": {
@@ -849,7 +896,7 @@
     {
       "id": "FIX-REVIEW-1770815284-1434",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: Exclusive quests remain unprotected: `acceptQuest` (src/lib/...",
       "context": {
@@ -863,7 +910,7 @@
     {
       "id": "FIX-REVIEW-1770815905-32077",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL: `useAcceptQuest` and `useUserQuests` now overwrite...",
       "context": {
@@ -877,7 +924,7 @@
     {
       "id": "FIX-REVIEW-1770816355-11910",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL AUTHORIZATION BYPASS: useAcceptQuest accepts exclus...",
       "context": {
@@ -891,7 +938,7 @@
     {
       "id": "FIX-REVIEW-1770817090-83",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL AUTHORIZATION BYPASS: `POST /api/v1/quests/{quest_i...",
       "context": {
@@ -905,7 +952,7 @@
     {
       "id": "FIX-REVIEW-1770817090-13579",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: CRITICAL FEATURE REGRESSION: The new API responses for user ...",
       "context": {
@@ -919,7 +966,7 @@
     {
       "id": "FIX-REVIEW-1770818152-19595",
       "kind": "fix",
-      "priority": "P0",
+      "priority": 0,
       "status": "done",
       "title": "Review: Evidence submission now always fails: the evidence page stil...",
       "context": {

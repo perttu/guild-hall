@@ -1,0 +1,941 @@
+{
+  "tasks": [
+    {
+      "id": "US-001",
+      "kind": "story",
+      "title": "FastAPI Project Setup",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-001",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-002",
+      "kind": "story",
+      "title": "Docker Compose Development Environment",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-002",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-003",
+      "kind": "story",
+      "title": "Alembic Database Migrations Setup",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-003",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-004",
+      "kind": "story",
+      "title": "Core Database Models (User, Quest)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-004",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-005",
+      "kind": "story",
+      "title": "Additional Database Models (Objectives, Achievements)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-005",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-006",
+      "kind": "story",
+      "title": "JWT Authentication Implementation",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-006",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-007",
+      "kind": "story",
+      "title": "Auth Middleware (JWT Verification)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-007",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-008",
+      "kind": "story",
+      "title": "Additional Middleware (CORS, Rate Limiting, Logging)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 2,
+      "context": {
+        "storyId": "US-008",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-009",
+      "kind": "story",
+      "title": "Testing Infrastructure (pytest fixtures)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-009",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-010",
+      "kind": "story",
+      "title": "Database Seeding (Demo Accounts)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-010",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-011",
+      "kind": "story",
+      "title": "Auth Endpoints (Register, Login, Refresh)",
+      "tier": 2,
+      "status": "in_progress",
+      "attempts": 3,
+      "context": {
+        "storyId": "US-011"
+      },
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error: **Description:** Implement authentication endpoints for user registration, login, and token refresh with Pydantic validation schemas. Include email/password validation, rate limiting, and proper error handling for common auth failures.",
+      "reviewSkippedAt": "2026-02-11T18:13:27Z"
+    },
+    {
+      "id": "US-012",
+      "kind": "story",
+      "title": "Quest List Endpoint (Browse Quests)",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 3,
+      "context": {
+        "storyId": "US-012"
+      }
+    },
+    {
+      "id": "US-013",
+      "kind": "story",
+      "title": "Quest Detail Endpoint",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 2,
+      "context": {
+        "storyId": "US-013"
+      }
+    },
+    {
+      "id": "US-014",
+      "kind": "story",
+      "title": "Quest Acceptance Endpoint",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-014",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-015",
+      "kind": "story",
+      "title": "Quest Service Layer (Business Logic)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-015",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-016",
+      "kind": "story",
+      "title": "My Quests Endpoint (User Progress)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-016",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-017",
+      "kind": "story",
+      "title": "Objective Progress Endpoint",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-017",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-018",
+      "kind": "story",
+      "title": "Evidence Submission Endpoint",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-018",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-019",
+      "kind": "story",
+      "title": "Objective Completion Logic (Dependencies)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-019",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-020",
+      "kind": "story",
+      "title": "Quest Completion Endpoint",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-020",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-021",
+      "kind": "story",
+      "title": "Points Calculation Service",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-021",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-022",
+      "kind": "story",
+      "title": "Achievement System (Definitions)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-022",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-023",
+      "kind": "story",
+      "title": "Achievement Unlocking Service",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-023",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-024",
+      "kind": "story",
+      "title": "User Achievements Endpoint",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-024",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-025",
+      "kind": "story",
+      "title": "Leaderboard Endpoint",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-025",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-026",
+      "kind": "story",
+      "title": "Skill Tier System (Calculation)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-026",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-027",
+      "kind": "story",
+      "title": "Activity Streak Tracking",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-027",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-028",
+      "kind": "story",
+      "title": "Notification System (Create and List)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-028",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-029",
+      "kind": "story",
+      "title": "Mark Notification as Read",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-029",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-030",
+      "kind": "story",
+      "title": "GM Quest Creation Endpoint",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-030",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-031",
+      "kind": "story",
+      "title": "GM Quest Management (Edit, Publish, Archive)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-031",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-032",
+      "kind": "story",
+      "title": "GM Evidence Review Queue",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-032",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-033",
+      "kind": "story",
+      "title": "GM Evidence Approval/Rejection",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-033",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-034",
+      "kind": "story",
+      "title": "Extension Request Handling",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-034",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-035",
+      "kind": "story",
+      "title": "GM Role Management (Admin)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-035"
+      }
+    },
+    {
+      "id": "US-036",
+      "kind": "story",
+      "title": "User Profile Endpoints (Get and Update)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-036",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-037",
+      "kind": "story",
+      "title": "Privacy Settings",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-037",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-038",
+      "kind": "story",
+      "title": "Email Preferences",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-038",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-039",
+      "kind": "story",
+      "title": "Data Export Endpoint (GDPR)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-039",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-040",
+      "kind": "story",
+      "title": "Category and Chapter Management (Admin)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-040",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-041",
+      "kind": "story",
+      "title": "Frontend API Client",
+      "tier": 2,
+      "status": "pending",
+      "attempts": 2,
+      "context": {
+        "storyId": "US-041"
+      },
+      "needsReview": true,
+      "reviewSkippedReason": "codex: Auth error: **Description:** Create centralized API client for frontend using axios with automatic token injection, response interceptors for auth errors, and consistent error handling.",
+      "reviewSkippedAt": "2026-02-11T12:25:09Z"
+    },
+    {
+      "id": "US-042",
+      "kind": "story",
+      "title": "Replace Supabase Auth with Backend Auth",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-042",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-043",
+      "kind": "story",
+      "title": "Replace Quest Hooks with API Calls",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-043",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-044",
+      "kind": "story",
+      "title": "Replace Objective and Evidence Hooks",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-044",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-045",
+      "kind": "story",
+      "title": "Replace Gamification Hooks (Leaderboard, Achievements)",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-045",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-046",
+      "kind": "story",
+      "title": "Update E2E Tests for Backend API",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-046",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "US-047",
+      "kind": "story",
+      "title": "Remove Supabase Dependencies",
+      "tier": 2,
+      "status": "done",
+      "attempts": 1,
+      "context": {
+        "storyId": "US-047",
+        "noopFixCount": 0,
+        "reviewFailures": []
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770761949-22455",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: docker-compose.dev.yml:1 – Story US-002 requires a Redis ser...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-002",
+        "issue": "docker-compose.dev.yml:1 – Story US-002 requires a Redis service plus a REDIS_URL env var, but the compose file only defines postgres/backend/frontend; Redis is completely missing so developers cannot bring up the required cache dependency or satisfy the documented environment variables."
+      },
+      "createdAt": "2026-02-10T22:19:09Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770761949-3489",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: docker-compose.dev.yml:1 – Acceptance criteria also call for...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-002",
+        "issue": "docker-compose.dev.yml:1 – Acceptance criteria also call for a background worker service with proper depends_on/healthcheck, yet no worker container is defined; background jobs can’t be run during local development, so the requested workflow is broken."
+      },
+      "createdAt": "2026-02-10T22:19:09Z",
+      "attempts": 0
+    },
+    {
+      "id": "FIX-REVIEW-1770762800-4954",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: UserQuest must have a composite primary key on (user_id, que...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-004",
+        "issue": "UserQuest must have a composite primary key on (user_id, quest_id), but the model/migration introduce a separate UUID id and only a uniqueness constraint, so the acceptance criteria and intended ORM semantics are not met (code/backend/src/app/db/models/user_quest.py:22, code/backend/alembic/versions/76128bc72618_add_core_models_user_quest_user_quest.py:64)."
+      },
+      "createdAt": "2026-02-10T22:33:20Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770762800-13810",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Quest.category_id is required to be a foreign key but is cre...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-004",
+        "issue": "Quest.category_id is required to be a foreign key but is created as an unconstrained UUID column, allowing invalid references and violating the schema specification (code/backend/src/app/db/models/quest.py:57, code/backend/alembic/versions/76128bc72618_add_core_models_user_quest_user_quest.py:54)."
+      },
+      "createdAt": "2026-02-10T22:33:20Z",
+      "attempts": 0
+    },
+    {
+      "id": "FIX-REVIEW-1770763591-18791",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: The new ORM models only declare foreign-key column...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-005",
+        "issue": "CRITICAL: The new ORM models only declare foreign-key columns and never define the required `relationship(..., back_populates=...)` pairs, so bidirectional navigation between entities is impossible despite being an acceptance criterion. For example `Objective` exposes only `quest_id` with no `quest` relationship or `Quest.objectives` collection (`code/backend/src/app/db/models/objective.py:21`), `UserObjective` has no relationship to `User` or `Objective` (`code/backend/src/app/db/models/user_objective.py:23`), `Achievement`/`UserAchievement` are disconnected (`code/backend/src/app/db/models/achievement.py:20`, `code/backend/src/app/db/models/user_achievement.py:13`), and `Notification` can’t be reached from `User` (`code/backend/src/app/db/models/notification.py:13`). Without these relationships, the ORM layer cannot perform the bidirectional access the story explicitly requires, breaking any feature logic that expects `quest.objectives`, `user.objectives`, `achievement.user_achievements`, etc. Add the appropriate `relationship` declarations with matching `back_populates` on both sides of each association."
+      },
+      "createdAt": "2026-02-10T22:46:31Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770796962-27734",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: code/backend/src/app/api/v1/endpoints/quests.py:307 – The ne...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-014",
+        "issue": "code/backend/src/app/api/v1/endpoints/quests.py:307 – The new `/quests/{quest_id}/accept` handler never persists the calculated deadline to the `UserQuest` row; it only stores `status` and `accepted_at` while returning an in-memory `deadline` value. The story explicitly requires the UserQuest record to be created with the calculated deadline (and the schema mentions a deadline column), so the database will hold `NULL` for this critical field even though the API reports a value, breaking downstream logic and violating the acceptance criteria. Set the `deadline` attribute on `UserQuest` before adding/committing."
+      },
+      "createdAt": "2026-02-11T08:02:42Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770803933-1492",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL (code/backend/src/app/services/quest.py:613): `crea...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-030",
+        "issue": "CRITICAL (code/backend/src/app/services/quest.py:613): `create_quest_with_objectives` never verifies that the supplied `category_id` refers to an existing category or converts DB integrity errors into a user-facing response. If a client posts any well-formed but non-existent UUID, the `Quest` insert violates the FK and FastAPI responds with a 500 instead of the 4xx validation error required by US-030. Add a select/load of the category (and raise 404/422 when missing) or catch the `IntegrityError` so invalid data doesn’t crash the endpoint."
+      },
+      "createdAt": "2026-02-11T09:58:53Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770805102-22961",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Updating a quest’s category returns stale data. `QuestServic...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-031",
+        "issue": "Updating a quest’s category returns stale data. `QuestService.update_quest` loads the quest with `selectinload(Quest.category)` and later only updates `quest.category_id` before committing (`code/backend/src/app/services/quest.py:927-959`). The cached `quest.category` relationship is never reassigned or reloaded, and `Session.refresh` only reloads scalar columns, so the endpoint response built from `quest.category` in `update_quest` (`code/backend/src/app/api/v1/endpoints/gm.py:158-188`) still contains the old category object even though the database row now points to the new category. Clients therefore receive incorrect data immediately after updating and cannot tell that the category change succeeded, violating the requirement that the PUT endpoint update quest fields. Reload the quest (e.g., re-query with `selectinload` or `refresh`/`expire` the relationship) or assign the fetched `Category` object back to `quest.category` whenever `category_id` changes so that the API returns the actual updated category."
+      },
+      "createdAt": "2026-02-11T10:18:22Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770806567-6306",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: The story explicitly requires storing the reviewin...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-033",
+        "issue": "CRITICAL: The story explicitly requires storing the reviewing GM (`reviewer_id`) when evidence is approved/rejected, but the data model and service layer never persist it. `UserObjective` lacks a `reviewer_id` column entirely (`code/backend/src/app/db/models/user_objective.py:33-70`), `UserObjectiveResponse` cannot return it (`code/backend/src/app/schemas/quest.py:195-213`), and both `approve_evidence`/`reject_evidence` only set `status` and `reviewed_at` (`code/backend/src/app/services/quest.py:1215-1411`). As a result, every review permanently loses the reviewer identity, violating the acceptance criteria and preventing any audit trail. Add a `reviewer_id` field (with migrations and schema updates) and populate it with the current GM in both approval and rejection flows."
+      },
+      "createdAt": "2026-02-11T10:42:47Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770807757-26371",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: Acceptance criteria require `POST /api/v1/gm/quest...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-034",
+        "issue": "CRITICAL: Acceptance criteria require `POST /api/v1/gm/quests/{user_quest_id}/extend`, but the implementation exposes `/api/v1/gm/quests/{user_id}/{quest_id}/extend` (code/backend/src/app/api/v1/endpoints/gm.py:532). Because no route exists at the specified contract path, any client calling the documented endpoint receives 404 and cannot use the feature."
+      },
+      "createdAt": "2026-02-11T11:02:37Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770808285-9604",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: The new extend endpoint/service now look up quests...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-034",
+        "issue": "CRITICAL: The new extend endpoint/service now look up quests by `UserQuest.id` and persist to a `deadline` column (`code/backend/src/app/api/v1/endpoints/gm.py:571`, `code/backend/src/app/services/quest.py:1438`, `code/backend/src/app/db/models/user_quest.py:20-63`), but the only shipped Alembic migration still creates `user_quests` with a composite `(user_id, quest_id)` primary key and no `deadline` column at all (`code/backend/alembic/versions/76128bc72618_add_core_models_user_quest_user_quest.py:74-91`). In production the table therefore lacks both fields, so any call to this endpoint will raise `column user_quests.id does not exist`/`deadline` errors and fail to update deadlines. A migration adding the UUID id column, deadline column, and unique constraint (or reverting the ORM change) is required for the feature to function.",
+        "resolution": "Created migration 20d313a968d7 to add UUID id primary key and deadline column to user_quests table. Also fixed flake8 line-too-long error in gm.py endpoint documentation."
+      },
+      "createdAt": "2026-02-11T11:11:25Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770810235-12511",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Newly registered users never get a `privacy_settings` row, s...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-037",
+        "issue": "Newly registered users never get a `privacy_settings` row, so the leaderboard service (`code/backend/src/app/services/leaderboard.py:48-121`) performs an inner join on `privacy_settings` and silently excludes every new user until they happen to call the privacy endpoints. This violates AC \"Privacy settings created with defaults on user registration\" and breaks the requirement that leaderboard-visible defaults are true. Create default privacy settings inside the registration transaction (`code/backend/src/app/api/v1/endpoints/auth.py:41-105`) or via a DB trigger so every user has a row immediately."
+      },
+      "createdAt": "2026-02-11T11:43:55Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770813057-19476",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: src/contexts/auth-context.tsx:38-45 clears the user/session ...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-042",
+        "issue": "src/contexts/auth-context.tsx:38-45 clears the user/session whenever the access token is expired but never attempts to call /auth/refresh, so the app immediately logs the user out once exp is reached even though a refresh token is available. This violates AC ‘Auth context checks JWT expiration and refreshes as needed,’ prevents long‑lived sessions, and blocks protected routes even though the user could be refreshed. The fix is to invoke the backend refresh flow (or reuse the api-client helper) when expiration is detected so that new tokens are obtained instead of forcing a logout."
+      },
+      "createdAt": "2026-02-11T12:30:57Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770813327-19603",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: `src/lib/auth/jwt-utils.ts:22` decodes JWT payload...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-042",
+        "issue": "CRITICAL: `src/lib/auth/jwt-utils.ts:22` decodes JWT payloads with `atob` directly, causing Base64URL tokens to throw and logout immediately—convert Base64URL to standard Base64 (or use `Buffer.from(..., 'base64url')`) before parsing so auth flows work."
+      },
+      "createdAt": "2026-02-11T12:35:27Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770813557-18565",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: `src/components/layout/header.tsx:42-45` and `src/...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-042",
+        "issue": "CRITICAL: `src/components/layout/header.tsx:42-45` and `src/components/layout/gm-header.tsx:51-55` still call `supabase.auth.signOut()` and only navigate to `/login`, but never clear the JWT access/refresh tokens that are now stored in `localStorage`, so a user who clicks “Sign out” remains authenticated (tokens survive refresh and AuthContext immediately logs them back in); replace these calls with the new logout flow (`clearTokens()` + reset auth context state) to actually remove tokens and meet AC “Replace supabase.auth.signOut with localStorage token removal.”"
+      },
+      "createdAt": "2026-02-11T12:39:17Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770814591-30881",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Selecting a difficulty now breaks quest loading: the UI send...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "Selecting a difficulty now breaks quest loading: the UI sends `QuestDifficulty` values (`'Apprentice' | 'Journeyman' | …`) to `/api/v1/quests` (see src/app/(dashboard)/quests/page.tsx:26 and src/components/quests/difficulty-filter.tsx:8-64), but src/lib/hooks/use-quests.ts:10-34 blindly forwards that string as the `difficulty` query param. The API only accepts `'easy' | 'medium' | 'hard'`, so every filtered request returns 422 and the page shows the error state instead of filtered data. Use the existing `mapDifficultyToApi`/`mapDifficultyFromApi` helpers to translate values going to and coming from the API."
+      },
+      "createdAt": "2026-02-11T12:56:31Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770814591-12180",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Exclusive quests have lost their protection. The modal still...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "Exclusive quests have lost their protection. The modal still collects an `exclusiveCode` and passes it to the accept mutation (src/components/quests/accept-quest-modal.tsx:60-66), but the new mutation in src/lib/hooks/use-accept-quest.ts:21-30 ignores that field and calls POST /api/v1/quests/{id}/accept with no payload. Because the backend endpoint doesn’t validate unlock codes, any user can now accept an exclusive quest by entering any text, defeating the gate. The hook must forward the code and ensure the backend enforces it before accepting the quest."
+      },
+      "createdAt": "2026-02-11T12:56:31Z",
+      "attempts": 0
+    },
+    {
+      "id": "FIX-REVIEW-1770815284-1434",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Exclusive quests remain unprotected: `acceptQuest` (src/lib/...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "Exclusive quests remain unprotected: `acceptQuest` (src/lib/hooks/use-accept-quest.ts:17-52) never includes the provided `exclusiveCode` when calling `POST /quests/{id}/accept`, so the backend still cannot enforce the code. Any user can bypass the modal and hit the endpoint directly to accept an exclusive quest without the code. The mutation must send the code to the server and rely on the backend for validation."
+      },
+      "createdAt": "2026-02-11T13:08:04Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770815905-32077",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL: `useAcceptQuest` and `useUserQuests` now overwrite...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "CRITICAL: `useAcceptQuest` and `useUserQuests` now overwrite the user-quest id with a synthetic `${user_id}_${quest_id}` string (src/lib/hooks/use-accept-quest.ts:35-38, src/lib/hooks/use-user-quests.ts:31-35), but the rest of the app still expects the real `user_quests.id` from Supabase. All downstream flows that key off that id (quest progress/evidence via `useUserObjectives` querying `.eq('user_quest_id', userQuestId)` in src/lib/hooks/use-user-objectives.ts:29-50, abandoning quests in src/lib/hooks/use-abandon-quest.ts:14-55, requesting extensions in src/lib/hooks/use-request-extension.ts:22-61, etc.) now receive an id that does not exist in the database, so objectives never load and abandon/extension mutations always fail with “Quest not found”. Until the rest of the stack is moved to the API, the real `user_quests.id` must be preserved (or that id must be included in the API response) so that existing Supabase-powered flows keep working."
+      },
+      "createdAt": "2026-02-11T13:18:25Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770816355-11910",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL AUTHORIZATION BYPASS: useAcceptQuest accepts exclus...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "CRITICAL AUTHORIZATION BYPASS: useAcceptQuest accepts exclusiveCode parameter but never sends it to the backend (src/lib/hooks/use-accept-quest.ts:21-30). Users can accept exclusive quests without valid codes by bypassing the UI validation. Fix: Include exclusiveCode in POST body: apiClient.post(`/quests/${questId}/accept`, { exclusive_code: exclusiveCode })"
+      },
+      "createdAt": "2026-02-11T13:25:55Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770817090-83",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL AUTHORIZATION BYPASS: `POST /api/v1/quests/{quest_i...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "CRITICAL AUTHORIZATION BYPASS: `POST /api/v1/quests/{quest_id}/accept` never accepts or validates the `exclusive_code`, even though the frontend now sends it. The endpoint signature at `code/backend/src/app/api/v1/endpoints/quests.py:172-225` only takes the path id and user context, and the underlying service (`code/backend/src/app/services/quest.py:165-234`) never looks at `Quest.is_exclusive` or compares codes. The OpenAPI document even states the frontend handles this (`docs/api/openapi.json:346`), which means any authenticated caller can bypass the modal and accept an exclusive quest by hitting the API directly. The backend must take `exclusive_code` as part of the request body and enforce it before creating the `user_quests` row."
+      },
+      "createdAt": "2026-02-11T13:38:10Z",
+      "attempts": 1
+    },
+    {
+      "id": "FIX-REVIEW-1770817090-13579",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: CRITICAL FEATURE REGRESSION: The new API responses for user ...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-043",
+        "issue": "CRITICAL FEATURE REGRESSION: The new API responses for user quests dropped the extension metadata that the UI depends on. `MyQuestResponse`/`UserQuestResponse` in `code/backend/src/app/schemas/quest.py:95-134` only expose `deadline` and omit `extended_deadline`, `extension_requested`, and `extension_granted`, yet the frontend still relies on those fields after the migration (`src/lib/types/api-quest.ts:122-154`, `src/lib/hooks/use-user-quests.ts:20-35`, `src/components/my-quests/quest-progress-card.tsx:29-100`, `src/app/(dashboard)/my-quests/[id]/page.tsx:109-305`). As a result, after moving to the API, users can no longer see whether an extension was requested/granted, the dashboard never shows the “Extension Requested/Granted” badges, and the “Request Extension” button never disables even after a request has been filed. The API must include the extension fields (and `extended_deadline`) so the UI retains feature parity."
+      },
+      "createdAt": "2026-02-11T13:38:10Z",
+      "attempts": 0
+    },
+    {
+      "id": "FIX-REVIEW-1770818152-19595",
+      "kind": "fix",
+      "priority": "P0",
+      "status": "done",
+      "title": "Review: Evidence submission now always fails: the evidence page stil...",
+      "context": {
+        "tool": "review",
+        "parentTask": "US-044",
+        "issue": "Evidence submission now always fails: the evidence page still passes the user_objectives row id into `useSubmitEvidence` (`src/app/(dashboard)/my-quests/[id]/evidence/[objectiveId]/page.tsx:48-141` → `src/components/my-quests/evidence-form.tsx:18-70`), but the new API expects the objective UUID. The hook blindly posts `/user/objectives/${userObjectiveId}/submit` (`src/lib/hooks/use-submit-evidence.ts:39-78`), while the backend endpoint and contract clearly take the objective id (`code/backend/src/app/api/v1/endpoints/user.py:414-475`), and the schema shows `user_objectives.id` != `objective_id` (`src/lib/types/database.ts:552-575`). In production these IDs differ, so every submission will 404 (“Objective … not found”), meaning players can no longer submit evidence and AC is unmet. The updated unit tests now set `userObjectiveId` to `'obj-1'`, i.e. equal to the objective id (`src/tests/hooks/use-submit-evidence.test.ts:42-107`), which masks the regression. Pass the actual objective UUID from the page (e.g. `userObjective.objective_id`) and adjust the hook/tests accordingly."
+      },
+      "createdAt": "2026-02-11T13:55:52Z",
+      "attempts": 1
+    }
+  ],
+  "metrics": {
+    "storyStarts": 0,
+    "storyCompletes": 0,
+    "totalIterations": 0,
+    "fixesCreated": 0,
+    "batchedSessions": 0
+  }
+}

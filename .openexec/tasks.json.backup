@@ -1,0 +1,1412 @@
+{
+  "tasks": [
+    {
+      "id": "US-001",
+      "title": "FastAPI Project Setup",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-001",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545389",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-002",
+      "title": "Docker Compose Development Environment",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-002",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545445",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-003",
+      "title": "Alembic Database Migrations Setup",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-003",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545466",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-004",
+      "title": "Core Database Models (User, Quest)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-004",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545473",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-005",
+      "title": "Additional Database Models (Objectives, Achievements)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-005",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545477",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-006",
+      "title": "JWT Authentication Implementation",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-006",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545484",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-007",
+      "title": "Auth Middleware (JWT Verification)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-007",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545488",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-008",
+      "title": "Additional Middleware (CORS, Rate Limiting, Logging)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-008",
+      "assigned_agent": null,
+      "attempt_count": 2,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545492",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-009",
+      "title": "Testing Infrastructure (pytest fixtures)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-009",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545496",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-010",
+      "title": "Database Seeding (Demo Accounts)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-010",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545499",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-011",
+      "title": "Auth Endpoints (Register, Login, Refresh)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-011",
+      "assigned_agent": null,
+      "attempt_count": 3,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545503",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "needsReview": true,
+        "reviewSkippedReason": "codex: Auth error: **Description:** Implement authentication endpoints for user registration, login, and token refresh with Pydantic validation schemas. Include email/password validation, rate limiting, and proper error handling for common auth failures.",
+        "reviewSkippedAt": "2026-02-11T18:13:27Z",
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-012",
+      "title": "Quest List Endpoint (Browse Quests)",
+      "description": "",
+      "status": "blocked",
+      "priority": 2,
+      "story_id": "US-012",
+      "assigned_agent": null,
+      "attempt_count": 3,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545508",
+      "started_at": "2026-02-11T23:32:46.390843",
+      "completed_at": "2026-02-11T23:32:46.395799",
+      "error_message": "Max retries (3) exceeded. Last error: None",
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story",
+        "status_change_reason": "Retrying with OpenExec after orchestrator failures"
+      }
+    },
+    {
+      "id": "US-013",
+      "title": "Quest Detail Endpoint",
+      "description": "",
+      "status": "pending",
+      "priority": 2,
+      "story_id": "US-013",
+      "assigned_agent": null,
+      "attempt_count": 2,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545512",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-014",
+      "title": "Quest Acceptance Endpoint",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-014",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545516",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-015",
+      "title": "Quest Service Layer (Business Logic)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-015",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545519",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-016",
+      "title": "My Quests Endpoint (User Progress)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-016",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545523",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-017",
+      "title": "Objective Progress Endpoint",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-017",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545526",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-018",
+      "title": "Evidence Submission Endpoint",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-018",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545530",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-019",
+      "title": "Objective Completion Logic (Dependencies)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-019",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545535",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-020",
+      "title": "Quest Completion Endpoint",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-020",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545538",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-021",
+      "title": "Points Calculation Service",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-021",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545542",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-022",
+      "title": "Achievement System (Definitions)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-022",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545545",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-023",
+      "title": "Achievement Unlocking Service",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-023",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545549",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-024",
+      "title": "User Achievements Endpoint",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-024",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545552",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-025",
+      "title": "Leaderboard Endpoint",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-025",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545556",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-026",
+      "title": "Skill Tier System (Calculation)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-026",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545560",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-027",
+      "title": "Activity Streak Tracking",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-027",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545563",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-028",
+      "title": "Notification System (Create and List)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-028",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545567",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-029",
+      "title": "Mark Notification as Read",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-029",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545570",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-030",
+      "title": "GM Quest Creation Endpoint",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-030",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545574",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-031",
+      "title": "GM Quest Management (Edit, Publish, Archive)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-031",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545577",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-032",
+      "title": "GM Evidence Review Queue",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-032",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545581",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-033",
+      "title": "GM Evidence Approval/Rejection",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-033",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545584",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-034",
+      "title": "Extension Request Handling",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-034",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545588",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-035",
+      "title": "GM Role Management (Admin)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-035",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545591",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-036",
+      "title": "User Profile Endpoints (Get and Update)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-036",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545595",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-037",
+      "title": "Privacy Settings",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-037",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545598",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-038",
+      "title": "Email Preferences",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-038",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545602",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-039",
+      "title": "Data Export Endpoint (GDPR)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-039",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545605",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-040",
+      "title": "Category and Chapter Management (Admin)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-040",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545609",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-041",
+      "title": "Frontend API Client",
+      "description": "",
+      "status": "pending",
+      "priority": 2,
+      "story_id": "US-041",
+      "assigned_agent": null,
+      "attempt_count": 2,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545612",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "needsReview": true,
+        "reviewSkippedReason": "codex: Auth error: **Description:** Create centralized API client for frontend using axios with automatic token injection, response interceptors for auth errors, and consistent error handling.",
+        "reviewSkippedAt": "2026-02-11T12:25:09Z",
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-042",
+      "title": "Replace Supabase Auth with Backend Auth",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-042",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545616",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-043",
+      "title": "Replace Quest Hooks with API Calls",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-043",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545620",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-044",
+      "title": "Replace Objective and Evidence Hooks",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-044",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545623",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-045",
+      "title": "Replace Gamification Hooks (Leaderboard, Achievements)",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-045",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545627",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-046",
+      "title": "Update E2E Tests for Backend API",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-046",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545632",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "US-047",
+      "title": "Remove Supabase Dependencies",
+      "description": "",
+      "status": "done",
+      "priority": 2,
+      "story_id": "US-047",
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545635",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "tier": 2,
+        "kind": "story"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770761949-22455",
+      "title": "Review: docker-compose.dev.yml:1 \u2013 Story US-002 requires a Redis ser...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545639",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-10T22:19:09Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770761949-3489",
+      "title": "Review: docker-compose.dev.yml:1 \u2013 Acceptance criteria also call for...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 0,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545643",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-10T22:19:09Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770762800-4954",
+      "title": "Review: UserQuest must have a composite primary key on (user_id, que...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545649",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-10T22:33:20Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770762800-13810",
+      "title": "Review: Quest.category_id is required to be a foreign key but is cre...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 0,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545653",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-10T22:33:20Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770763591-18791",
+      "title": "Review: CRITICAL: The new ORM models only declare foreign-key column...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545656",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-10T22:46:31Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770796962-27734",
+      "title": "Review: code/backend/src/app/api/v1/endpoints/quests.py:307 \u2013 The ne...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545660",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T08:02:42Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770803933-1492",
+      "title": "Review: CRITICAL (code/backend/src/app/services/quest.py:613): `crea...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545663",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T09:58:53Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770805102-22961",
+      "title": "Review: Updating a quest\u2019s category returns stale data. `QuestServic...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545667",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T10:18:22Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770806567-6306",
+      "title": "Review: CRITICAL: The story explicitly requires storing the reviewin...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545670",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T10:42:47Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770807757-26371",
+      "title": "Review: CRITICAL: Acceptance criteria require `POST /api/v1/gm/quest...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545674",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T11:02:37Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770808285-9604",
+      "title": "Review: CRITICAL: The new extend endpoint/service now look up quests...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545677",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T11:11:25Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770810235-12511",
+      "title": "Review: Newly registered users never get a `privacy_settings` row, s...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545681",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T11:43:55Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770813057-19476",
+      "title": "Review: src/contexts/auth-context.tsx:38-45 clears the user/session ...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545684",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T12:30:57Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770813327-19603",
+      "title": "Review: CRITICAL: `src/lib/auth/jwt-utils.ts:22` decodes JWT payload...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545688",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T12:35:27Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770813557-18565",
+      "title": "Review: CRITICAL: `src/components/layout/header.tsx:42-45` and `src/...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545691",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T12:39:17Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770814591-30881",
+      "title": "Review: Selecting a difficulty now breaks quest loading: the UI send...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545694",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T12:56:31Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770814591-12180",
+      "title": "Review: Exclusive quests have lost their protection. The modal still...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 0,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545698",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T12:56:31Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770815284-1434",
+      "title": "Review: Exclusive quests remain unprotected: `acceptQuest` (src/lib/...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545701",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T13:08:04Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770815905-32077",
+      "title": "Review: CRITICAL: `useAcceptQuest` and `useUserQuests` now overwrite...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545705",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T13:18:25Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770816355-11910",
+      "title": "Review: CRITICAL AUTHORIZATION BYPASS: useAcceptQuest accepts exclus...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545708",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T13:25:55Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770817090-83",
+      "title": "Review: CRITICAL AUTHORIZATION BYPASS: `POST /api/v1/quests/{quest_i...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545712",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T13:38:10Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770817090-13579",
+      "title": "Review: CRITICAL FEATURE REGRESSION: The new API responses for user ...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 0,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545715",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T13:38:10Z",
+        "kind": "fix"
+      }
+    },
+    {
+      "id": "FIX-REVIEW-1770818152-19595",
+      "title": "Review: Evidence submission now always fails: the evidence page stil...",
+      "description": "",
+      "status": "done",
+      "priority": 0,
+      "story_id": null,
+      "assigned_agent": null,
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "created_at": "2026-02-11T23:29:43.545718",
+      "started_at": null,
+      "completed_at": null,
+      "error_message": null,
+      "needs_review": true,
+      "metadata": {
+        "createdAt": "2026-02-11T13:55:52Z",
+        "kind": "fix"
+      }
+    }
+  ],
+  "next_task_id": 1
+}

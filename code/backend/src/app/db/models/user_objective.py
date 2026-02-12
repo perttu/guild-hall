@@ -76,7 +76,16 @@ class UserObjective(Base):
     )
 
     # Relationships
-    user: Mapped["User"] = relationship("User", back_populates="user_objectives")
+    user: Mapped["User"] = relationship(
+        "User",
+        foreign_keys=[user_id],
+        back_populates="user_objectives"
+    )
+    reviewer: Mapped["User | None"] = relationship(
+        "User",
+        foreign_keys=[reviewer_id],
+        back_populates="reviewed_objectives"
+    )
     objective: Mapped["Objective"] = relationship(
         "Objective", back_populates="user_objectives"
     )
